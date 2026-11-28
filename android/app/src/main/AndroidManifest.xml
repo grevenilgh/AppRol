@@ -4,7 +4,7 @@
     <!-- Abrir el instalador con la APK nueva (Android pide permiso la primera vez). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <application
-        android:label="AppRol"
+        android:label="Grimorio"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -1,0 +1,8 @@
+Dibujos de game-icons.net, licencia Creative Commons Attribution 3.0
+(https://creativecommons.org/licenses/by/3.0/), para el icono de la app:
+
+- delapouite-dice-twenty-faces-twenty (el d20 del icono elegido, el sello
+  de lacre) y delapouite-spell-book: Delapouite, https://delapouite.com
+- lorc-dragon-head: Lorc, https://lorcblog.blogspot.com
+
+Los usa tool/icono_test.dart, que dibuja el icono.

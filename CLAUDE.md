@@ -245,7 +245,14 @@ Pixel (build 9), donde se ve con su partida real.
   comun de antes de tirar (la usan la ficha y las armas).
 - **Peonza**: un dado de pie girando sobre si mismo tardaba segundos en pararse; ahora el
   roce frena ese giro (`mesa.dart`, con test).
-- 123 tests. Instalada en su Pixel (build 15).
+- **Icono y nombre** (2026-11-29, el usuario eligio el sello de lacre y el nombre; antes estuvo puesto el dado de oro (
+  propuesta de Claude)): el icono lo dibuja `tool/icono_test.dart` con los mismos dibujos de la app (se
+  lanza con `flutter test tool/icono_test.dart --dart-define=ICONO=sello` y escribe los PNG en
+  `android/.../res`, con icono adaptable). Hay cuatro propuestas: oro, sello (ELEGIDA por el usuario), dragon y
+  grimorio; las tres ultimas usan dibujos de game-icons (`tool/icono/`) y habria que citarlos.
+  El nombre en el movil es «Grimorio» (`android:label`); el paquete y el repositorio siguen
+  siendo AppRol.
+- 123 tests. Instalada en su Pixel (build 16).
 
 Pendiente de respuesta del usuario: si quiere un botón de
 micrófono propio para dictar notas (el del teclado de Android ya vale hoy).
