@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import 'estilo.dart';
+import 'iconos.dart';
 
 // Los adornos de cada estilo, todos dibujados (sin imágenes): el marco de
 // las tarjetas, las placas de los botones, los emblemas, los sellos, las
@@ -563,10 +564,14 @@ class Emblema extends StatelessWidget {
     super.key,
     this.size = 44,
     this.espada = false,
+    this.dibujo,
   });
 
   final Estilo e;
   final IconData icono;
+
+  /// Un icono de rol (ver iconos.dart) en vez del de Material.
+  final String? dibujo;
   final double size;
 
   /// Las armas llevan una espada dibujada: no hay icono de espada.
@@ -579,7 +584,9 @@ class Emblema extends StatelessWidget {
     dimension: size,
     child: CustomPaint(
       painter: _EmblemaPainter(e),
-      child: espada
+      child: dibujo != null
+          ? Center(child: IconoRol(dibujo!, color: _color, size: size * 0.56))
+          : espada
           ? CustomPaint(painter: _EspadaPainter(_color))
           : Icon(
               icono,

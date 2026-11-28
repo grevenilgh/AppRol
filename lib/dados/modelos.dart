@@ -88,7 +88,7 @@ const modelosDeDado = [
   ),
   ModeloDado(
     id: 'oro',
-    nombre: 'Oro viejo',
+    nombre: 'Oro',
     clara: Color(0xFFFFE08A),
     oscura: Color(0xFF5A3C08),
     numero: Color(0xFF1E1204),
@@ -113,7 +113,7 @@ const modelosDeDado = [
   ),
   ModeloDado(
     id: 'dragon',
-    nombre: 'Fuego de dragón',
+    nombre: 'Dragón',
     clara: Color(0xFFFFA62B),
     oscura: Color(0xFF4A0A04),
     segunda: Color(0xFFD81E1E),
@@ -121,7 +121,7 @@ const modelosDeDado = [
   ),
   ModeloDado(
     id: 'bosque',
-    nombre: 'Bosque feérico',
+    nombre: 'Feérico',
     clara: Color(0xFF3FD0B0),
     oscura: Color(0xFF062A2E),
     segunda: Color(0xFF7BD03A),

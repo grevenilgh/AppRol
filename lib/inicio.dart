@@ -7,7 +7,11 @@ import 'datos/partida.dart';
 import 'estilo.dart';
 import 'fondo.dart';
 import 'iconos.dart';
+import 'conjuros_page.dart';
+import 'dados/tirada.dart';
 import 'dados_page.dart';
+import 'ficha_page.dart';
+import 'notas_page.dart';
 import 'objetos_page.dart';
 import 'update_badge.dart';
 import 'updater.dart';
@@ -29,8 +33,8 @@ const secciones = [
   Seccion(Icons.backpack_outlined, 'Objetos', 'delapouite-backpack'),
   Seccion(Icons.auto_fix_high_outlined, 'Conjuros', 'lorc-fairy-wand'),
   Seccion(Icons.assignment_ind_outlined, 'Ficha', 'lorc-scroll-unfurled'),
-  Seccion(Icons.casino_outlined, 'Dados', 'delapouite-rolling-dices'),
   Seccion(Icons.menu_book_outlined, 'Notas', 'delapouite-scroll-quill'),
+  Seccion(Icons.casino_outlined, 'Dados', 'delapouite-rolling-dices'),
 ];
 
 /// La pantalla principal: el fondo del tema, la sección elegida y la barra
@@ -59,6 +63,22 @@ class Inicio extends StatefulWidget {
 
 class _InicioState extends State<Inicio> {
   late int _actual = widget.seccion.clamp(0, secciones.length - 1);
+
+  /// La tirada que pide la ficha, para que Dados la lance.
+  final _pedido = ValueNotifier<Formula?>(null);
+
+  @override
+  void dispose() {
+    _pedido.dispose();
+    super.dispose();
+  }
+
+  /// Salta a Dados con una tirada puesta y rodando (la piden la ficha y
+  /// las armas).
+  void _tirar(Formula formula) {
+    setState(() => _actual = 4);
+    _pedido.value = formula;
+  }
 
   void _abrirAjustes() => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -96,36 +116,24 @@ class _InicioState extends State<Inicio> {
               child: IndexedStack(
                 index: _actual,
                 children: [
-                  ObjetosPage(partida: widget.partida, engranaje: engranaje),
-                  Proximamente(
-                    e,
-                    titulo: 'Conjuros',
-                    icono: Icons.auto_fix_high_outlined,
-                    texto:
-                        'Aquí irán los conjuros de cada personaje, sus '
-                        'espacios de conjuro y la biblioteca.',
+                  ObjetosPage(
+                    partida: widget.partida,
                     engranaje: engranaje,
+                    alTirar: _tirar,
                   ),
-                  Proximamente(
-                    e,
-                    titulo: 'Ficha',
-                    icono: Icons.assignment_ind_outlined,
-                    texto:
-                        'Aquí irá la ficha del personaje: características, '
-                        'combate, rasgos y competencias.',
+                  ConjurosPage(partida: widget.partida, engranaje: engranaje),
+                  FichaPage(
+                    partida: widget.partida,
                     engranaje: engranaje,
+                    // Se salta a Dados con la tirada puesta y rodando.
+                    alTirar: _tirar,
                   ),
+                  NotasPage(partida: widget.partida, engranaje: engranaje),
                   DadosPage(
                     engranaje: engranaje,
-                    activa: _actual == 3,
+                    activa: _actual == 4,
                     ajustes: widget.ajustes,
-                  ),
-                  Proximamente(
-                    e,
-                    titulo: 'Notas',
-                    icono: Icons.menu_book_outlined,
-                    texto: 'Aquí irán las notas de cada personaje y del grupo.',
-                    engranaje: engranaje,
+                    pedido: _pedido,
                   ),
                 ],
               ),
@@ -140,57 +148,6 @@ class _InicioState extends State<Inicio> {
       ),
     );
   }
-}
-
-/// Una sección que todavía no está hecha.
-class Proximamente extends StatelessWidget {
-  const Proximamente(
-    this.e, {
-    super.key,
-    required this.titulo,
-    required this.icono,
-    required this.texto,
-    required this.engranaje,
-  });
-
-  final Estilo e;
-  final String titulo;
-  final IconData icono;
-  final String texto;
-  final Widget engranaje;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Expanded(child: Text(titulo, style: e.titulo(25))),
-          engranaje,
-        ],
-      ),
-      const SizedBox(height: 6),
-      Divisor(e),
-      const SizedBox(height: 24),
-      Marco(
-        e,
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-        child: Column(
-          children: [
-            Emblema(e, icono, size: 64),
-            const SizedBox(height: 14),
-            Text('Próximamente', style: e.titulo(18)),
-            const SizedBox(height: 8),
-            Text(
-              texto,
-              textAlign: TextAlign.center,
-              style: e.texto(16, c: e.suave),
-            ),
-          ],
-        ),
-      ),
-    ],
-  );
 }
 
 class _Barra extends StatelessWidget {

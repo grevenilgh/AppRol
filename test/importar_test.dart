@@ -69,10 +69,12 @@ void main() {
       expect((p['OBJETOS'] as List).length, 2);
     });
 
-    test('no trae pestañas que no son de la partida ni el catálogo', () {
+    test('no trae pestañas que no son de la partida; el catálogo sí', () {
       final p = leerExcel(excelDePrueba());
       expect(p.containsKey('HOJA 1'), isFalse);
-      expect(p.containsKey('CATALOGO'), isFalse);
+      // El catálogo es la biblioteca de conjuros: no va dentro de la app,
+      // así que se trae de la hoja.
+      expect(p.containsKey('CATALOGO'), isTrue);
     });
 
     test('importado, los datos se entienden: fecha, cantidad, casillas', () {
@@ -170,9 +172,17 @@ void main() {
         ),
         isTrue,
       );
-      // Lo que la app aún no maneja se conserva.
-      expect(partida.otras['CONJUROS']?.length, 17);
+      expect(partida.conjuros.length, 17);
+      expect(partida.conjurosDe('Mamacita').length, 17);
+      expect(partida.ranurasDe('Mamacita').map((r) => r.total), [4, 3, 3, 1]);
+      expect(partida.fichaDe('Mamacita').length, 81);
+      // Los números de la hoja no arrastran el «.0».
+      expect(partida.dato('Mamacita', 'Puntos de golpe máximos'), '63');
+      expect(partida.contador('Mamacita', inspiracion), 2);
+      // La biblioteca va aparte: ni en la partida ni en la copia.
+      expect(partida.biblioteca.length, greaterThan(300));
       expect(partida.otras.containsKey('CATALOGO'), isFalse);
+      expect(partida.aJson().containsKey('CATALOGO'), isFalse);
     },
   );
 }

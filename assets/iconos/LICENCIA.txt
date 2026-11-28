@@ -7,3 +7,12 @@ Iconos de game-icons.net, licencia Creative Commons Attribution 3.0
 
 Se les ha quitado el fondo negro. tool/generar-iconos.js los convierte en
 lib/iconos_datos.dart, que es lo que usa la app.
+
+- lorc-broadsword, lorc-breastplate, lorc-checked-shield, lorc-round-bottom-flask,
+  lorc-crystal-ball, lorc-gems, lorc-robe, lorc-horse-head, lorc-knapsack,
+  lorc-magic-shield, lorc-third-eye, lorc-magic-portal, lorc-charm, lorc-fireball,
+  lorc-drama-masks, lorc-skull-crossed-bones, lorc-cycle, lorc-magic-swirl, lorc-lyre,
+  lorc-crossed-swords, lorc-wizard-staff, lorc-daggers, lorc-holy-symbol,
+  lorc-winged-sword, lorc-battle-axe, lorc-high-shot, lorc-sprout, lorc-meditation,
+  lorc-fire-silhouette, lorc-evil-book, lorc-cowled, lorc-crowned-skull: Lorc
+- delapouite-quiver, delapouite-lockpicks: Delapouite

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ejemplo.dart';
 import 'modelo.dart';
 
 /// Dónde se guarda la partida. En el móvil, un fichero de la app; en el
@@ -14,11 +15,16 @@ abstract class Almacen {
   Future<String?> leer();
   Future<void> guardar(String texto);
 
-  static Almacen delAparato() => kIsWeb ? AlmacenPrefs() : AlmacenFichero();
+  /// [nombre] distingue la partida (`partida`) de la biblioteca de conjuros
+  /// (`biblioteca`), que va en su propio fichero.
+  static Almacen delAparato([String nombre = 'partida']) =>
+      kIsWeb ? AlmacenPrefs('${nombre}_v1') : AlmacenFichero(nombre);
 }
 
 class AlmacenPrefs implements Almacen {
-  static const _clave = 'partida_v1';
+  AlmacenPrefs([this._clave = 'partida_v1']);
+
+  final String _clave;
 
   @override
   Future<String?> leer() async =>
@@ -30,8 +36,13 @@ class AlmacenPrefs implements Almacen {
 }
 
 class AlmacenFichero implements Almacen {
-  Future<File> _fichero() async =>
-      File('${(await getApplicationDocumentsDirectory()).path}/partida.json');
+  AlmacenFichero([this._nombre = 'partida']);
+
+  final String _nombre;
+
+  Future<File> _fichero() async => File(
+    '${(await getApplicationDocumentsDirectory()).path}/$_nombre.json',
+  );
 
   @override
   Future<String?> leer() async {
@@ -66,23 +77,49 @@ class AlmacenMemoria implements Almacen {
 /// Toda la partida en memoria. Las pantallas leen de aquí y cada cambio se
 /// guarda solo en el móvil.
 class Partida extends ChangeNotifier {
-  Partida(this._almacen);
+  Partida(this._almacen, [this._almacenBiblioteca]);
 
   final Almacen _almacen;
+
+  /// Dónde se guarda la biblioteca de conjuros (si hay dónde).
+  final Almacen? _almacenBiblioteca;
+
+  /// La biblioteca de conjuros: fichas sin dueño, para dárselas a quien
+  /// las aprenda. **No va dentro de la app** (parte no es de uso libre):
+  /// llega al importar el Excel de la hoja, de su pestaña `CATALOGO`, y se
+  /// queda en el móvil en un fichero aparte.
+  final List<Conjuro> biblioteca = [];
 
   final List<Personaje> personajes = [];
   final List<Objeto> objetos = [];
   final List<Movimiento> dinero = [];
+  final List<Conjuro> conjuros = [];
+  final List<Ranura> ranuras = [];
+  final List<Nota> notas = [];
+  final List<DatoFicha> ficha = [];
 
-  /// Las pestañas de la hoja que esta app aún no maneja (notas, conjuros,
-  /// ranuras, ficha…): se guardan tal cual para no perderlas.
+  /// Las pestañas de la hoja que esta app no maneja (las fotos…): se
+  /// guardan tal cual para no perderlas.
   final Map<String, List<dynamic>> otras = {};
+
+  /// Las pestañas con clase propia. La biblioteca de conjuros (`CATALOGO`)
+  /// tampoco va en `otras`: pesa mucho y vive en su propio fichero.
+  static const _conClase = [
+    'PERSONAJES',
+    'OBJETOS',
+    'DINERO',
+    'CONJUROS',
+    'RANURAS',
+    'NOTAS',
+    'FICHA',
+    'CATALOGO',
+  ];
 
   String? _actualId;
   Timer? _pendiente;
 
-  static Future<Partida> cargar(Almacen almacen) async {
-    final p = Partida(almacen);
+  static Future<Partida> cargar(Almacen almacen, {Almacen? biblioteca}) async {
+    final p = Partida(almacen, biblioteca);
     try {
       final texto = await almacen.leer();
       if (texto != null && texto.isNotEmpty) {
@@ -91,7 +128,23 @@ class Partida extends ChangeNotifier {
     } catch (_) {
       // Un fichero estropeado no puede impedir abrir la app.
     }
+    try {
+      final texto = await biblioteca?.leer();
+      if (texto != null && texto.isNotEmpty) {
+        p._leerBiblioteca(jsonDecode(texto));
+      }
+    } catch (_) {
+      // Sin biblioteca: se puede seguir apuntando conjuros a mano.
+    }
     return p;
+  }
+
+  void _leerBiblioteca(Object? filas) {
+    biblioteca
+      ..clear()
+      ..addAll(
+        _filas(filas).map(Conjuro.deFila).where((c) => c.nombre.isNotEmpty),
+      );
   }
 
   bool get vacia => personajes.isEmpty && objetos.isEmpty && dinero.isEmpty;
@@ -122,11 +175,32 @@ class Partida extends ChangeNotifier {
     dinero
       ..clear()
       ..addAll(_filas(json['DINERO']).map(Movimiento.deFila));
+    conjuros
+      ..clear()
+      ..addAll(
+        _filas(json['CONJUROS'])
+            .map(Conjuro.deFila)
+            .where((c) => c.nombre.isNotEmpty),
+      );
+    ranuras
+      ..clear()
+      ..addAll(_filas(json['RANURAS']).map(Ranura.deFila));
+    notas
+      ..clear()
+      ..addAll(_filas(json['NOTAS']).map(Nota.deFila));
+    ficha
+      ..clear()
+      ..addAll(
+        _filas(json['FICHA'])
+            .map(DatoFicha.deFila)
+            .where((f) => f.campo.isNotEmpty),
+      );
     otras.clear();
+    _fotos.clear();
     for (final e in json.entries) {
-      if (e.value is List &&
-          !const ['PERSONAJES', 'OBJETOS', 'DINERO'].contains(e.key)) {
-        otras[e.key] = e.value as List;
+      // Las listas de fuera pueden no dejarse cambiar: se copian.
+      if (e.value is List && !_conClase.contains(e.key)) {
+        otras[e.key] = [...e.value as List];
       }
     }
     final actual = json['actual'];
@@ -139,14 +213,47 @@ class Partida extends ChangeNotifier {
     'PERSONAJES': [for (final p in personajes) p.aFila()],
     'OBJETOS': [for (final o in objetos) o.aFila()],
     'DINERO': [for (final d in dinero) d.aFila()],
+    'CONJUROS': [for (final c in conjuros) c.aFila()],
+    'RANURAS': [for (final r in ranuras) r.aFila()],
+    'NOTAS': [for (final n in notas) n.aFila()],
+    'FICHA': [for (final f in ficha) f.aFila()],
     ...otras,
   };
 
   /// Sustituye la partida por la que viene en [json] (el formato de la hoja
   /// de Google: una lista de filas por pestaña).
+  /// Si trae la pestaña `CATALOGO` con algo, también cambia la biblioteca;
+  /// si no la trae (una copia de la app), la biblioteca se queda como está.
   void importar(Map<String, dynamic> json) {
     _leer(json);
+    final catalogo = json['CATALOGO'];
+    if (catalogo is List && catalogo.isNotEmpty) {
+      _leerBiblioteca(catalogo);
+      _guardarBiblioteca();
+    }
     _cambio();
+  }
+
+  /// Cambia SOLO la biblioteca por la que trae [json] en `CATALOGO`; la
+  /// partida no se toca. Devuelve cuántos conjuros ha traído (0 = no traía
+  /// y se queda la que hubiera).
+  int importarBiblioteca(Map<String, dynamic> json) {
+    final catalogo = json['CATALOGO'];
+    if (catalogo is! List || catalogo.isEmpty) return 0;
+    _leerBiblioteca(catalogo);
+    _guardarBiblioteca();
+    notifyListeners();
+    return biblioteca.length;
+  }
+
+  Future<void> _guardarBiblioteca() async {
+    try {
+      await _almacenBiblioteca?.guardar(
+        jsonEncode([for (final c in biblioteca) c.aFilaDeCatalogo()]),
+      );
+    } catch (_) {
+      // Sin sitio: la biblioteca sigue en memoria hasta cerrar la app.
+    }
   }
 
   /// Avisa a las pantallas y guarda enseguida. Varios cambios seguidos (el
@@ -237,6 +344,19 @@ class Partida extends ChangeNotifier {
     for (final d in dinero) {
       if (norm(d.personaje) == v) d.personaje = nuevo;
     }
+    for (final c in conjuros) {
+      if (norm(c.personaje) == v) c.personaje = nuevo;
+    }
+    for (final r in ranuras) {
+      if (norm(r.personaje) == v) r.personaje = nuevo;
+    }
+    for (final n in notas) {
+      if (norm(n.personaje) == v) n.personaje = nuevo;
+    }
+    for (final f in ficha) {
+      if (norm(f.personaje) == v) f.personaje = nuevo;
+    }
+    _fotos.clear();
     for (final filas in otras.values) {
       for (final f in filas) {
         if (f is Map && norm('${f['Personaje'] ?? ''}') == v) {
@@ -246,39 +366,315 @@ class Partida extends ChangeNotifier {
     }
   }
 
-  /// ¿Tiene algo apuntado? Entonces no se borra: se archiva.
+  /// ¿Tiene algo apuntado? Entonces no se borra: se archiva. Los espacios
+  /// de conjuro no cuentan: son configuración suya y se borran con él.
   bool tieneFilas(Personaje p) {
     final n = norm(p.nombre);
     return objetos.any((o) => norm(o.personaje) == n) ||
         dinero.any((d) => norm(d.personaje) == n) ||
-        otras.values.any(
-          (filas) => filas.any(
-            (f) => f is Map && norm('${f['Personaje'] ?? ''}') == n,
-          ),
+        conjuros.any((c) => norm(c.personaje) == n) ||
+        notas.any((x) => norm(x.personaje) == n) ||
+        ficha.any((f) => norm(f.personaje) == n) ||
+        otras.entries.any(
+          (e) =>
+              e.key != 'FOTOS' &&
+              e.value.any(
+                (f) => f is Map && norm('${f['Personaje'] ?? ''}') == n,
+              ),
         );
   }
 
   /// Borra un personaje sin nada apuntado. Devuelve si lo borró.
   bool borrarPersonaje(Personaje p) {
     if (tieneFilas(p)) return false;
+    final n = norm(p.nombre);
+    ranuras.removeWhere((r) => norm(r.personaje) == n);
+    _filasDeFoto(p.nombre, quitar: true);
     personajes.remove(p);
     _cambio();
     return true;
   }
 
-  /// Un dato de la ficha de [nombre] (por ahora solo se lee: la ficha llega
-  /// al importar la hoja). Vacío si no lo tiene. Tal cual está escrito: la
-  /// ficha no calcula nada.
-  String dato(String nombre, String campo) {
+  // --- Retratos -------------------------------------------------------------
+
+  // Van en la pestaña FOTOS, una fila por personaje con la imagen en
+  // base64 (ya reducida: ver `reducirFoto`). Entran en la copia.
+  final _fotos = <String, Uint8List?>{};
+
+  List<dynamic> _filasDeFoto(String nombre, {bool quitar = false}) {
     final n = norm(nombre);
-    for (final f in otras['FICHA'] ?? const []) {
-      if (f is Map &&
-          norm('${f['Personaje'] ?? ''}') == n &&
-          '${f['Campo'] ?? ''}'.trim() == campo) {
-        return '${f['Valor'] ?? ''}'.trim().replaceAll(RegExp(r'\.0$'), '');
-      }
+    bool suya(dynamic f) => f is Map && norm('${f['Personaje'] ?? ''}') == n;
+    final filas = otras['FOTOS'] ?? const [];
+    if (quitar) {
+      otras['FOTOS']?.removeWhere(suya);
+      _fotos.remove(n);
     }
-    return '';
+    return filas.where(suya).toList();
+  }
+
+  /// El retrato de [nombre], o null si no tiene.
+  Uint8List? fotoDe(String nombre) => _fotos.putIfAbsent(norm(nombre), () {
+    try {
+      final fila = _filasDeFoto(nombre).firstOrNull;
+      final texto = fila is Map ? '${fila['Foto'] ?? ''}' : '';
+      if (texto.isEmpty) return null;
+      return base64Decode(texto.substring(texto.indexOf(',') + 1));
+    } catch (_) {
+      return null;
+    }
+  });
+
+  /// Pone el retrato de [nombre] (una imagen PNG o JPG), o lo quita con null.
+  void ponerFoto(String nombre, Uint8List? imagen) {
+    _filasDeFoto(nombre, quitar: true);
+    if (imagen != null) {
+      (otras['FOTOS'] ??= []).add({
+        'Personaje': nombre,
+        'Foto': 'data:image/png;base64,${base64Encode(imagen)}',
+      });
+    }
+    _cambio();
+  }
+
+  // --- Ficha ----------------------------------------------------------------
+
+  /// Los datos de la ficha de [nombre], en su orden.
+  List<DatoFicha> fichaDe(String nombre) {
+    final n = norm(nombre);
+    final l = ficha.where((f) => norm(f.personaje) == n).toList();
+    // Estable: a igual orden, como estén apuntados.
+    final sitio = {for (var i = 0; i < l.length; i++) l[i]: i};
+    l.sort((a, b) {
+      final o = a.orden.compareTo(b.orden);
+      return o != 0 ? o : sitio[a]!.compareTo(sitio[b]!);
+    });
+    return l;
+  }
+
+  /// La línea [campo] de la ficha de [nombre] (en [bloque], si se dice).
+  DatoFicha? lineaFicha(String nombre, String campo, {String? bloque}) {
+    final n = norm(nombre);
+    final c = norm(campo);
+    final b = bloque == null ? null : norm(bloque);
+    return ficha
+        .where(
+          (f) =>
+              norm(f.personaje) == n &&
+              norm(f.campo) == c &&
+              (b == null || norm(f.bloque) == b),
+        )
+        .firstOrNull;
+  }
+
+  /// Un dato de la ficha de [nombre]. Vacío si no lo tiene. Tal cual está
+  /// escrito: la ficha no calcula nada.
+  String dato(String nombre, String campo) =>
+      lineaFicha(nombre, campo)?.valor ?? '';
+
+  /// Escribe un dato de la ficha: cambia la línea si existe y, si no, la
+  /// crea. Lo que se escribe aquí queda marcado «a mano», que es lo que
+  /// sobrevive a volver a importar el PDF.
+  void ponerDato(
+    String nombre,
+    String bloque,
+    String campo,
+    String valor, {
+    DatoFicha? linea,
+  }) {
+    final f = linea ?? lineaFicha(nombre, campo, bloque: bloque);
+    if (f == null) {
+      ficha.add(
+        DatoFicha(
+          personaje: nombre,
+          bloque: bloque,
+          campo: campo.trim(),
+          valor: valor.trim(),
+        ),
+      );
+    } else {
+      f
+        ..bloque = bloque
+        ..campo = campo.trim()
+        ..valor = valor.trim()
+        ..origen = 'mano';
+    }
+    _cambio();
+  }
+
+  void borrarDato(DatoFicha f) {
+    ficha.remove(f);
+    _cambio();
+  }
+
+  /// El número con el que empieza un texto de la ficha («63», «+3», «2 de
+  /// 3»); 0 si no empieza por un número. Solo para los contadores (puntos
+  /// de golpe, inspiración, salvaciones contra muerte).
+  static int numeroDe(String valor) {
+    final m = RegExp(r'^\s*([+\-−]?\d+)').firstMatch(valor);
+    if (m == null) return 0;
+    return int.tryParse(m.group(1)!.replaceAll('−', '-').replaceAll('+', '')) ??
+        0;
+  }
+
+  /// Lo que marca un contador de combate de [nombre].
+  int contador(String nombre, String campo) =>
+      numeroDe(lineaFicha(nombre, campo, bloque: 'Combate')?.valor ?? '');
+
+  /// Pone un contador de combate (nunca por debajo de cero). Si la línea
+  /// aún no existe, se crea: la hoja no trae la inspiración ni los puntos
+  /// de golpe actuales.
+  void ponerContador(String nombre, String campo, int valor) => ponerDato(
+    nombre,
+    'Combate',
+    campo,
+    '${valor < 0 ? 0 : valor}',
+    linea: lineaFicha(nombre, campo, bloque: 'Combate'),
+  );
+
+  /// Suma o resta a un contador de combate. Los puntos de golpe actuales,
+  /// si aún no se han apuntado nunca, parten de los máximos.
+  void sumarContador(String nombre, String campo, int cuanto) {
+    final f = lineaFicha(nombre, campo, bloque: 'Combate');
+    var base = numeroDe(f?.valor ?? '');
+    if (campo == pgActuales && (f == null || f.valor.isEmpty)) {
+      base = contador(nombre, pgMaximos);
+    }
+    ponerContador(nombre, campo, base + cuanto);
+  }
+
+  // --- Conjuros y espacios de conjuro ---------------------------------------
+
+  List<Conjuro> conjurosDe(String nombre) {
+    final n = norm(nombre);
+    return conjuros.where((c) => norm(c.personaje) == n).toList();
+  }
+
+  bool tieneConjuro(String nombre, String conjuro) =>
+      conjurosDe(nombre).any((c) => norm(c.nombre) == norm(conjuro));
+
+  void anadirConjuro(Conjuro c) {
+    conjuros.add(c);
+    _cambio();
+  }
+
+  /// Avisa de que un conjuro ha cambiado (la pantalla lo modifica y llama).
+  void conjuroCambiado() => _cambio();
+
+  void borrarConjuro(Conjuro c) {
+    conjuros.remove(c);
+    _cambio();
+  }
+
+  /// Le da a [nombre] un conjuro de la biblioteca: copia la ficha entera.
+  /// Devuelve false si ya lo tenía.
+  bool darConjuro(String nombre, Conjuro deBiblioteca) {
+    if (tieneConjuro(nombre, deBiblioteca.nombre)) return false;
+    conjuros.add(deBiblioteca.copiaPara(nombre));
+    _cambio();
+    return true;
+  }
+
+  /// Los espacios de conjuro de [nombre] que tiene de verdad, por nivel.
+  List<Ranura> ranurasDe(String nombre) {
+    final n = norm(nombre);
+    return ranuras.where((r) => norm(r.personaje) == n && r.total > 0).toList()
+      ..sort((a, b) => a.nivel.compareTo(b.nivel));
+  }
+
+  /// Pone cuántos espacios de [nivel] tiene. Si le quedan menos de los que
+  /// llevaba gastados, lo gastado se recorta.
+  void ponerRanuras(String nombre, int nivel, int total) {
+    final n = norm(nombre);
+    final r = ranuras
+        .where((x) => norm(x.personaje) == n && x.nivel == nivel)
+        .firstOrNull;
+    final t = total.clamp(0, 9);
+    if (r == null) {
+      if (t > 0) ranuras.add(Ranura(personaje: nombre, nivel: nivel, total: t));
+    } else {
+      r
+        ..total = t
+        ..usadas = r.usadas.clamp(0, t);
+    }
+    _cambio();
+  }
+
+  /// Gasta (+1) o recupera (−1) un espacio de un nivel.
+  void gastarRanura(Ranura r, int cuantas) {
+    r.usadas = (r.usadas + cuantas).clamp(0, r.total);
+    _cambio();
+  }
+
+  /// Lanza un conjuro: gasta el primer espacio libre de nivel igual o mayor
+  /// (se puede lanzar con uno más alto). Devuelve el nivel del espacio
+  /// gastado, 0 si es un truco (no gasta) o null si no le queda ninguno.
+  int? lanzar(Conjuro c) {
+    if (c.nivel == 0) return 0;
+    final libre = ranurasDe(c.personaje)
+        .where((r) => r.nivel >= c.nivel && r.libres > 0)
+        .firstOrNull;
+    if (libre == null) return null;
+    libre.usadas++;
+    _cambio();
+    return libre.nivel;
+  }
+
+  /// Descanso largo: recupera todos los espacios.
+  void descansoLargo(String nombre) {
+    for (final r in ranurasDe(nombre)) {
+      r.usadas = 0;
+    }
+    _cambio();
+  }
+
+  // --- Notas ----------------------------------------------------------------
+
+  /// El nombre de la fila técnica de la que cuelgan las notas de campaña.
+  static const grupo = 'GRUPO';
+
+  /// Las notas de [nombre]: las fijadas arriba y luego de la más nueva a la
+  /// más vieja.
+  List<Nota> notasDe(String nombre, {String texto = ''}) {
+    final n = norm(nombre);
+    final q = paraBuscar(texto);
+    final l = [
+      for (var i = 0; i < notas.length; i++)
+        if (norm(notas[i].personaje) == n &&
+            (q.isEmpty ||
+                paraBuscar(
+                  [notas[i].titulo, notas[i].texto, notas[i].etiquetas].join(' '),
+                ).contains(q)))
+          (i, notas[i]),
+    ];
+    l.sort((a, b) {
+      if (a.$2.fijada != b.$2.fijada) return a.$2.fijada ? -1 : 1;
+      final f = b.$2.fecha.compareTo(a.$2.fecha);
+      return f != 0 ? f : b.$1.compareTo(a.$1);
+    });
+    return [for (final (_, nota) in l) nota];
+  }
+
+  /// Guarda una nota nueva. Si es del grupo y aún no existe su fila
+  /// técnica, la crea (no sale en el selector de personajes).
+  void anadirNota(Nota nota) {
+    if (norm(nota.personaje) == norm(grupo) && porNombre(grupo) == null) {
+      personajes.add(
+        Personaje(
+          nombre: grupo,
+          tipo: 'grupo',
+          notas: 'Fila técnica: de aquí cuelgan las notas de la campaña.',
+        ),
+      );
+    }
+    notas.add(nota);
+    _cambio();
+  }
+
+  void notaCambiada() => _cambio();
+
+  void borrarNota(Nota nota) {
+    notas.remove(nota);
+    _cambio();
   }
 
   // --- Objetos --------------------------------------------------------------
@@ -452,6 +848,7 @@ Map<String, dynamic> partidaDeEjemplo() => {
     {'Nombre': 'Mamacita', 'Tipo': 'personaje', 'Jugador': 'Ana'},
     {'Nombre': 'Irles', 'Tipo': 'personaje', 'Jugador': 'Irles'},
     {'Nombre': 'Baúl', 'Tipo': 'baul'},
+    {'Nombre': 'GRUPO', 'Tipo': 'grupo'},
   ],
   'OBJETOS': [
     {
@@ -565,4 +962,5 @@ Map<String, dynamic> partidaDeEjemplo() => {
       'Oro': 250,
     },
   ],
+  ...ejemploDeLoDemas,
 };

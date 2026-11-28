@@ -317,7 +317,14 @@ class Mesa {
       // Rueda sin patinar: el giro sigue a lo que avanza.
       final rodando = V3(-d.vy, d.vx, d.w.z * 0.9) * (1 / r);
       final agarre = min(1.0, dt * 4.5);
-      d.w = d.w * (1 - agarre) + V3(rodando.x, rodando.y, d.w.z * 0.96) * agarre;
+      // El giro de peonza (sobre sí mismo, de pie) lo frena el roce con el
+      // cuero: sin esto se quedaba bailando varios segundos.
+      d.w = d.w * (1 - agarre) + V3(rodando.x, rodando.y, d.w.z * 0.3) * agarre;
+      final peonza = d.w.z.abs();
+      if (peonza > 0) {
+        final queda = max(0.0, peonza - 5 * dt) / peonza;
+        d.w = V3(d.w.x, d.w.y, d.w.z * queda);
+      }
       _asentar(d, dt);
     } else {
       d.w = d.w * (1 - 0.08 * dt);

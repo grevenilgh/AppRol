@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:approl/ajustes.dart';
 import 'package:approl/ajustes_page.dart';
+import 'package:approl/datos/modelo.dart';
 import 'package:approl/datos/partida.dart';
 import 'package:approl/estilo.dart';
 import 'package:approl/inicio.dart';
@@ -204,10 +205,113 @@ void main() {
 
     testWidgets('la barra cambia de sección', (tester) async {
       await montar(tester, pergamino, await ajustesCon({}));
-      expect(find.text('Próximamente').hitTestable(), findsNothing);
+      expect(find.text('Espacios de conjuro').hitTestable(), findsNothing);
       await tester.tap(find.bySemanticsLabel('Conjuros'));
       await tester.pump();
-      expect(find.text('Próximamente').hitTestable(), findsOneWidget);
+      expect(find.text('Espacios de conjuro').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('Conjuros: gastar un espacio, lanzar y descansar', (
+      tester,
+    ) async {
+      final partida = await montar(tester, pergamino, await ajustesCon({}));
+      await tester.tap(find.bySemanticsLabel('Conjuros'));
+      await tester.pump();
+      // El ejemplo trae a Mamacita con 4 espacios de nivel 1 y uno gastado.
+      expect(find.text('3/4'), findsOneWidget);
+      await tester.tap(
+        find.bySemanticsLabel('Gastar un espacio de nivel 1').first,
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('2/4'), findsOneWidget);
+
+      // Lanzar un conjuro de nivel 1 gasta otro.
+      await tester.scrollUntilVisible(
+        find.text('Hechizar persona'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Hechizar persona'));
+      await tester.pump();
+      await tester.tap(find.text('Hechizar persona'));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.bySemanticsLabel('Lanzar'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Lanzar'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(partida.ranurasDe('Mamacita').first.libres, 1);
+
+      partida.descansoLargo('Mamacita');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(partida.ranurasDe('Mamacita').every((r) => r.usadas == 0), isTrue);
+      // Que el aviso de abajo se vaya antes de acabar.
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Ficha: los puntos de golpe y las salvaciones contra muerte', (
+      tester,
+    ) async {
+      final partida = await montar(
+        tester,
+        grimorio,
+        await ajustesCon({}),
+        pantalla: const Size(320, 568),
+      );
+      await tester.tap(find.bySemanticsLabel('Ficha'));
+      await tester.pump();
+      // La CA se enseña tal cual está escrita.
+      expect(find.text('15+1'), findsOneWidget);
+      // Sin puntos actuales apuntados, se parte de los máximos (63).
+      await tester.tap(find.bySemanticsLabel('Quitar un punto de golpe'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(partida.dato('Mamacita', pgActuales), '62');
+      // El corazón cuenta de 63 a 62: hay que dejarle acabar.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(find.text('62'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.bySemanticsLabel('Fallos contra muerte: 2'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.bySemanticsLabel('Fallos contra muerte: 2'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(partida.contador('Mamacita', fallosMuerte), 2);
+      // Tocar la que ya está encendida la apaga.
+      await tester.tap(find.bySemanticsLabel('Fallos contra muerte: 2'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(partida.contador('Mamacita', fallosMuerte), 1);
+
+      // Las otras pestañas se pintan sin desbordarse.
+      for (final pestana in ['Atributos', 'Perfil', 'Rasgos', 'Combate']) {
+        await tester.tap(find.bySemanticsLabel(pestana));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: pestana);
+      }
+    });
+
+    testWidgets('Notas: las del personaje y las del grupo', (tester) async {
+      final partida = await montar(tester, pergamino, await ajustesCon({}));
+      await tester.tap(find.bySemanticsLabel('Notas'));
+      await tester.pump();
+      expect(find.text('El amuleto del obispo'), findsOneWidget);
+      expect(find.text('Quién nos debe qué'), findsNothing);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Del grupo')));
+      await tester.pump();
+      expect(find.text('Quién nos debe qué'), findsOneWidget);
+      // Fijada va antes que la más nueva sin fijar.
+      expect(
+        partida.notasDe(Partida.grupo).map((n) => n.fijada).toList(),
+        [true, true, false],
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Ajustes: cambiar el tema y la pantalla encendida', (

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import 'adornos.dart';
+import 'cabecera.dart';
+import 'dados/tirada.dart';
 import 'datos/modelo.dart';
 import 'datos/partida.dart';
 import 'dinero_page.dart';
 import 'estilo.dart';
+import 'iconos.dart';
 import 'objeto_form.dart';
 import 'personajes.dart';
 import 'piezas.dart';
+import 'tirar.dart';
 
 /// El icono de cada tipo de objeto. Las armas llevan una espada dibujada.
 IconData iconoTipo(String tipo) => switch (tipo) {
@@ -30,10 +34,15 @@ class ObjetosPage extends StatefulWidget {
     super.key,
     required this.partida,
     required this.engranaje,
+    this.alTirar,
   });
 
   final Partida partida;
   final Widget engranaje;
+
+  /// Tirar los dados de un arma: se le pasa la tirada y la sección Dados
+  /// se encarga. Sin esto, las armas no llevan botones de tirar.
+  final ValueChanged<Formula>? alTirar;
 
   @override
   State<ObjetosPage> createState() => _ObjetosPageState();
@@ -75,9 +84,7 @@ class _ObjetosPageState extends State<ObjetosPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _cabecera(e, p),
-              const SizedBox(height: 8),
-              Divisor(e),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               ..._datosFicha(e, p),
               _bolsa(e, p),
               const SizedBox(height: 10),
@@ -184,93 +191,28 @@ class _ObjetosPageState extends State<ObjetosPage> {
 
   // --- Cabecera -------------------------------------------------------------
 
-  Widget _cabecera(Estilo e, Personaje p) {
-    final quien = [
-      partida.dato(p.nombre, 'Raza'),
-      partida.dato(p.nombre, 'Clase y nivel'),
-    ].where((t) => t.isNotEmpty).join(' · ');
-    final sub = quien.isNotEmpty
-        ? quien
-        : p.esBaul
-        ? 'El alijo del grupo'
-        : p.jugador.isNotEmpty
-        ? 'Lo lleva ${p.jugador}'
-        : 'Personaje';
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            button: true,
-            label: 'Cambiar de personaje',
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => elegirPersonaje(context, partida),
-              child: Row(
-                children: [
-                  Sello(
-                    e,
-                    child: p.esBaul
-                        ? Icon(Icons.inventory_2, color: Sello.tinta(e))
-                        : Text(
-                            p.nombre.characters.first.toUpperCase(),
-                            style: e.titulo(
-                              25,
-                              c: Sello.tinta(e),
-                              w: FontWeight.w900,
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                p.nombre,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: e.titulo(24),
-                              ),
-                            ),
-                            Icon(Icons.expand_more, color: e.suave),
-                          ],
-                        ),
-                        Text(
-                          sub,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: e.texto(15.5, c: e.suave, fs: FontStyle.italic),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  Widget _cabecera(Estilo e, Personaje p) => CabeceraPersonaje(
+    partida: partida,
+    personaje: p,
+    acciones: [
+      IconButton(
+        tooltip: 'Buscar',
+        onPressed: () => setState(() {
+          _buscando = !_buscando;
+          if (!_buscando) {
+            _busca.clear();
+            _tipo = null;
+          }
+        }),
+        icon: Icon(
+          _buscando ? Icons.search_off : Icons.search,
+          color: _buscando ? e.acento : e.suave,
+          size: 26,
         ),
-        IconButton(
-          tooltip: 'Buscar',
-          onPressed: () => setState(() {
-            _buscando = !_buscando;
-            if (!_buscando) {
-              _busca.clear();
-              _tipo = null;
-            }
-          }),
-          icon: Icon(
-            _buscando ? Icons.search_off : Icons.search,
-            color: _buscando ? e.acento : e.suave,
-            size: 26,
-          ),
-        ),
-        widget.engranaje,
-      ],
-    );
-  }
+      ),
+      widget.engranaje,
+    ],
+  );
 
   /// La CA y los puntos de golpe, si la ficha los trae. Se enseñan tal cual
   /// están escritos: la ficha no calcula nada.
@@ -419,7 +361,9 @@ class _ObjetosPageState extends State<ObjetosPage> {
         alElegir: (t) => Navigator.of(context).pop(t),
       ),
     );
-    if (elegido != null) setState(() => _tipo = elegido == '*' ? null : elegido);
+    if (elegido != null) {
+      setState(() => _tipo = elegido == '*' ? null : elegido);
+    }
   }
 
   Widget _pestana(Estilo e, String t, Zona zona, int n) {
@@ -476,9 +420,13 @@ class _ObjetosPageState extends State<ObjetosPage> {
     // final; dentro de cada grupo, por nombre.
     final grupos = <String, List<Objeto>>{};
     for (final t in [...tipos.keys, '']) {
-      final suyos = visibles.where((o) => (tipos.containsKey(o.tipo) ? o.tipo : '') == t)
-          .toList()
-        ..sort((a, b) => paraBuscar(a.nombre).compareTo(paraBuscar(b.nombre)));
+      final suyos =
+          visibles
+              .where((o) => (tipos.containsKey(o.tipo) ? o.tipo : '') == t)
+              .toList()
+            ..sort(
+              (a, b) => paraBuscar(a.nombre).compareTo(paraBuscar(b.nombre)),
+            );
       if (suyos.isNotEmpty) grupos[t] = suyos;
     }
     return ListView(
@@ -513,7 +461,11 @@ class _ObjetosPageState extends State<ObjetosPage> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Emblema(e, iconoTipo(o.tipo), espada: o.tipo == 'arma'),
+                  Emblema(
+                    e,
+                    iconoTipo(o.tipo),
+                    dibujo: dibujoDeTipo[o.tipo] ?? dibujoDeTipo[''],
+                  ),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
@@ -554,7 +506,10 @@ class _ObjetosPageState extends State<ObjetosPage> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       if (o.cantidad > 1)
-                        Text('×${o.cantidad}', style: e.titulo(16, c: e.acento)),
+                        Text(
+                          '×${o.cantidad}',
+                          style: e.titulo(16, c: e.acento),
+                        ),
                       if (o.requiereVinculo)
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
@@ -614,8 +569,7 @@ class _ObjetosPageState extends State<ObjetosPage> {
       [
         if (o.fecha.isNotEmpty) 'Desde el ${fechaBonita(o.fecha)}',
         estados[o.estado] ?? o.estado,
-        if (o.requiereVinculo)
-          o.vinculado ? 'Vinculado' : 'Requiere vínculo',
+        if (o.requiereVinculo) o.vinculado ? 'Vinculado' : 'Requiere vínculo',
       ].join(' · '),
       style: e.texto(14, c: e.suave, fs: FontStyle.italic),
     ),
@@ -624,6 +578,7 @@ class _ObjetosPageState extends State<ObjetosPage> {
       spacing: 6,
       runSpacing: 6,
       children: [
+        ..._tiradasDeArma(o),
         if (o.activo) ...[
           Boton('−1', alTocar: () => _menosUno(o)),
           Boton('+1', alTocar: () => partida.cambiarCantidad(o, 1)),
@@ -673,6 +628,37 @@ class _ObjetosPageState extends State<ObjetosPage> {
       ],
     ),
   ];
+
+  /// Atacar y hacer daño con un arma, si su bonus está escrito como en la
+  /// hoja de papel («+6 1d4+3»). Se tira lo escrito; no se aplica ninguna
+  /// regla del arma.
+  List<Widget> _tiradasDeArma(Objeto o) {
+    final tirar = widget.alTirar;
+    if (tirar == null || !o.activo || o.tipo != 'arma') return const [];
+    final arma = TiradaDeArma.de(o.bonus);
+    if (arma == null) return const [];
+    return [
+      Boton(
+        'Atacar',
+        icono: Icons.casino_outlined,
+        on: true,
+        alTocar: () async {
+          final tirada = await elegirTirada(
+            context,
+            que: 'ataque con ${o.nombre}',
+            mod: arma.ataque,
+            detalle: o.bonus,
+          );
+          if (tirada != null) tirar(tirada);
+        },
+      ),
+      Boton(
+        'Daño ${arma.dano.texto}',
+        icono: Icons.casino_outlined,
+        alTocar: () => tirar(arma.dano),
+      ),
+    ];
+  }
 
   // --- Acciones -------------------------------------------------------------
 

@@ -55,11 +55,19 @@ Google Sheets), que sigue viva en su repositorio.
 | `lib/objeto_form.dart` | Añadir, comprar o editar un objeto |
 | `lib/dinero_page.dart` | La bolsa: saldo, ingreso, gasto y movimientos |
 | `lib/personajes.dart` | Cambiar de personaje, crearlo, editarlo, archivarlo |
+| `lib/cabecera.dart` | Lo común de las secciones por personaje: `CabeceraPersonaje`, `SinPersonajes`, `Chapa`, `Pestana`, `BotonAnadir` |
+| `lib/conjuros_page.dart`, `lib/conjuro_form.dart` | Conjuros: espacios de conjuro (rombos), lista por nivel, lanzar, preparar; y el formulario |
+| `lib/biblioteca_page.dart` | La biblioteca de conjuros: buscar, filtrar por nivel y clase, y dárselo al personaje (lo copia) |
+| `lib/notas_page.dart` | Notas del personaje y del grupo, y su formulario |
+| `lib/ficha_page.dart`, `lib/ficha_adornos.dart` | La ficha en cuatro pestañas (Combate, Atributos, Perfil, Rasgos) y sus adornos dibujados: cinta, escudo, corazón, calavera, medallón |
+| `lib/datos/ejemplo.dart` | Conjuros, espacios, notas y ficha de ejemplo. GENERADO desde el `ejemplo.js` de la app web |
+| `tool/excel_a_json.dart` | Pasa el Excel real a `datos-reales/partida.json` para probar en el navegador (`dart run tool/excel_a_json.dart`) |
+| `test/resto_test.dart` | Tests de las reglas de conjuros, espacios, notas y ficha |
 | `lib/muestras.dart` | **Provisional**: Dados de muestra (tirada fija, botones que no hacen nada). Se sustituye en la fase 4 |
 | `lib/updater.dart`, `lib/update_badge.dart` | Aviso de versión nueva e instalación de la APK. Copiados de mtglifecounter |
 | `android/.../MainActivity.kt` | Abre el instalador de Android con la APK descargada (canal `approl/update`) |
 | `assets/fonts/` | Las letras (Cinzel, Cinzel Decorative, EB Garamond, Cormorant Garamond) y sus licencias OFL. Las baja `tool/bajar-letras.js` |
-| `tool/servir.js` | Sirve `build/web` en <http://localhost:8770>. Con `?e=a` o `?e=b` fuerza un tema y con `?p=0` a `?p=4` abre una sección. Sirve también `datos-reales/partida.json` si existe |
+| `tool/servir.js` | Sirve `build/web` en <http://localhost:8770>. Con `?e=a` o `?e=b` fuerza un tema y con `?p=0` a `?p=4` abre una sección (0 Objetos, 1 Conjuros, 2 Ficha, 3 Notas, 4 Dados). Sirve también `datos-reales/partida.json` si existe |
 | `test/app_test.dart` | Tests: ajustes, actualizaciones y la app en los dos temas y dos tamaños, con las letras de verdad |
 | `test/partida_test.dart` | Tests de las reglas de datos (las mismas que la app web) |
 
@@ -109,7 +117,7 @@ flutter build apk --release --build-number 1         # APK de Android
 
 (2026-11-28) Esqueleto hecho y **Objetos, Dinero y Personajes funcionando de verdad**, con los
 datos guardados en el móvil. Dados es de muestra; Conjuros, Ficha y Notas dicen «Próximamente».
-47 tests en verde. Instalada en el Pixel 9a del usuario (por wifi), donde arranca vacía: sus
+47 tests en verde (ahora 110). Instalada en el Pixel 9a del usuario (por wifi), donde arranca vacía: sus
 datos reales solo se ven en el navegador del PC.
 
 **Importar y guardar copia ya están** (Ajustes → Datos): `lib/datos/importar.dart` lee el .xlsx
@@ -175,6 +183,73 @@ velocidad en un frasco o en letreros, monedas en redondeles apilados, caracterí
 medallones con cinta, salvaciones contra muerte con corazones y calaveras, cabecera ilustrada
 según la clase (instrumentos para el bardo, dragones, calaveras), fondo de acuarela.
 
-Siguiente: fase 3 (conjuros, ranuras, notas, ficha). Pendientes menores: icono de la app, teñir
+**Fase 3 hecha** (2026-11-28, trabajando solo mientras el usuario no estaba; **él aún no la ha
+visto ni opinado**): Conjuros, Ficha y Notas funcionan de verdad. 110 tests. Instalada en su
+Pixel (build 9), donde se ve con su partida real.
+- `Partida` tiene ya listas con clase para `conjuros`, `ranuras`, `notas` y `ficha`; en
+  `otras` solo queda lo que la app no maneja (FOTOS).
+- **La biblioteca de conjuros NO va en la app ni en el repositorio** (42 de los 361 no son de
+  uso libre): sale de la pestaña `CATALOGO` del Excel del usuario al importar, y se guarda
+  aparte (`biblioteca.json`; `Partida.biblioteca`). Las copias de la app no la llevan e
+  importar una copia no la vacía. En Ajustes → Datos hay «Cargar la biblioteca», que no toca
+  la partida. **En el móvil del usuario está vacía hasta que él pulse ese botón** con su Excel.
+- Espacios de conjuro: se guardan los GASTADOS; lanzar gasta el primero libre de su nivel o
+  más; un ritual pregunta si se lanza sin gastar; descanso largo = todos a cero.
+- Ficha: **no calcula nada**. Lo único que toca son los contadores (`sumarContador`,
+  `ponerContador`): PG actuales (si no existen parten de los máximos), temporales,
+  inspiración y salvaciones contra muerte. `partirAtributo` solo PARTE «16 (+3)» para el
+  medallón; cualquier otro texto se enseña entero. Editar una línea la marca `Origen: mano`.
+  Las casillas fijas (CA, iniciativa, los seis atributos…) salen aunque no existan, para
+  poder rellenarlas. El bloque «Conjuros» de la ficha sale arriba en Conjuros y, editable,
+  al final de Combate («Magia»).
+- **Al probar en el móvil del usuario solo se navega: no se tocan sus datos.**
+
+**Mejoras de estilo hechas** (2026-11-29; el usuario las vio montadas y aprobó cinco de seis):
+- **Iconos de rol** también en tipos de objeto y escuelas de magia (`dibujoDeTipo`,
+  `dibujoDeEscuela` en `lib/iconos.dart`; `Emblema(dibujo:)`). 38 SVG en `assets/iconos/`.
+- **Una sola cabecera para las cuatro secciones** (`CabeceraPersonaje` en `lib/cabecera.dart`):
+  retrato a la izquierda, cinta con el nombre, emblema de la clase (`dibujoDeClase`) al fondo y
+  los botones en fila. **Baja a proposito** (unos 68 puntos): el usuario pidio dos veces que
+  ocupara menos alto. Tocar el retrato cambia la foto (`cambiarRetrato`); tocar la cinta, de
+  personaje. Fija en las cuatro secciones (en la Ficha tambien: que se escondiera «quedaba raro»).
+- **Retrato**: foto de la galería, reducida a 320 px (`reducirFoto`), guardada en la pestaña
+  `FOTOS` en base64 (`Partida.fotoDe`, `ponerFoto`). Sin foto, silueta encapuchada. Con
+  foto sustituye al sello en las demás secciones.
+- **El corazón de los PG se queda** (rechazó el libro abierto) y **se vacía con la vida**:
+  `Corazon(nivel:)`, actuales / máximos. `CorazonVivo` lo anima: tiembla y rojo con el
+  daño, late y verde con la cura, la cifra sube flotando y el número cuenta.
+- **Destello al lanzar** un conjuro y chispas en el espacio gastado (`DestelloPainter`,
+  `ChispasPainter`).
+- **Tirar desde la ficha**: el dado junto a cada salvación y habilidad abre «Tirar X: 1d20 +
+  n» con Desventaja/Normal/Ventaja y salta a Dados (`FichaPage.alTirar` → `Inicio._pedido`
+  → `DadosPage.pedido`). No se guarda como «última tirada».
+- **Salvaciones y habilidades como en la hoja de papel** (lo corrigió el usuario con una
+  foto): casilla de competencia, el modificador GRANDE, el nombre y el extra aparte y de
+  otro color. Es la regla `partirTirada` de la web (`lib/datos/modelo.dart`, con test):
+  «+6 · competente;+1 capa» → +6, competente, «+1 capa». Tolerante con los separadores.
+- **Al tirar desde la ficha se suman los extras** (`sumaDeExtras`: «+6» y «+1 capa» → 1d20 +
+  7; solo números con signo, no dados) y **el modificador se cambia con − y +** antes de
+  tirar. Lo pidió el usuario; es la única suma de toda la ficha y solo propone la tirada.
+- **Orden del menú: Objetos, Conjuros, Ficha, Notas, Dados** (Dados el último, lo pidió).
+- **Novena bandeja, «Calavera»**: cuero negro, calavera coronada (`lorc-crowned-skull`)
+  dentro de un cerco de runas, canto de hueso tallado. La primera calavera, dibujada a mano
+  con tibias, la rechazó: «muy de juguete». **Todas las bandejas llevan ya cantoneras de
+  metal, y filete con clavos** las que no tienen cenefa (pidió bordes «menos sosos»).
+- Los nombres de los dados, de una palabra (Oro, Dragón, Feérico): no caben dos líneas.
+- **Las hojas (`hoja()`) llevan una X arriba a la derecha y un tirador**, y se cierran
+  tirando hacia abajo (de la cabecera, o del contenido cuando está arriba del todo).
+- **Armas con Atacar y Dano** (`TiradaDeArma.de` en `lib/tirar.dart`): solo si el Bonus esta
+  escrito como en la hoja, ataque y luego dano (+6 1d4+3). Con cualquier otra cosa (+1 ataque
+  y CD conjuros) NO salen botones: el usuario dijo que si no estaba claro no se pusiera. No
+  se aplica ninguna regla del arma ni se dobla el dano en critico. `elegirTirada` es la hoja
+  comun de antes de tirar (la usan la ficha y las armas).
+- **Peonza**: un dado de pie girando sobre si mismo tardaba segundos en pararse; ahora el
+  roce frena ese giro (`mesa.dart`, con test).
+- 123 tests. Instalada en su Pixel (build 15).
+
+Pendiente de respuesta del usuario: si quiere un botón de
+micrófono propio para dictar notas (el del teclado de Android ya vale hoy).
+
+Siguiente: lo que diga el usuario al ver la fase 3. Pendientes menores: icono de la app, teñir
 la barra de navegación de Android, usar iconos de rol también en los tipos de objeto (siguen
 siendo de Material). Nada subido a GitHub todavía.

@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_drawing/path_drawing.dart';
 
 import '../adornos.dart';
+import '../iconos_datos.dart';
 import 'letra3d.dart';
 import 'poliedros.dart';
 
@@ -24,7 +26,8 @@ enum Tapete {
   tapete('Mesa de juego', 'Tapete verde con rosa de los vientos'),
   mazmorra('Mazmorra', 'Madera gris y plano de mazmorra'),
   arcano('Ébano arcano', 'Cuero violeta con runas de plata'),
-  hueso('Abedul y hueso', 'Cuero claro con un d20 a tinta');
+  hueso('Abedul y hueso', 'Cuero claro con un d20 a tinta'),
+  calavera('Calavera', 'Cuero negro con una calavera blanca');
 
   const Tapete(this.nombre, this.detalle);
 
@@ -58,7 +61,7 @@ class Texturas {
 }
 
 /// Lo que lleva grabado el fondo.
-enum _Dibujo { d20, runas, mapa, sol, rosa, mazmorra }
+enum _Dibujo { d20, runas, mapa, sol, rosa, mazmorra, calavera }
 
 class _Modelo {
   const _Modelo({
@@ -68,8 +71,17 @@ class _Modelo {
     required this.grabado,
     required this.relieve,
     required this.dibujo,
+    required this.herraje,
     this.cenefa,
+    this.hueso,
   });
+
+  /// El metal de las cantoneras, los clavos y el filete del canto.
+  final Color herraje;
+
+  /// Si se da, el canto no es de madera sino de hueso o marfil, de este
+  /// color, tallado en tramos.
+  final Color? hueso;
 
   final _Dibujo dibujo;
 
@@ -96,6 +108,7 @@ const _modelos = {
     grabado: Color(0xE60A0E1A),
     relieve: Color(0x33BFD0FF),
     dibujo: _Dibujo.d20,
+    herraje: Color(0xFFC9A55A),
   ),
   Tapete.nogal: _Modelo(
     madera: Color(0xFF7A5438),
@@ -104,6 +117,7 @@ const _modelos = {
     grabado: Color(0xF2EBC469),
     relieve: Color(0x8C1A0E05),
     dibujo: _Dibujo.runas,
+    herraje: Color(0xFFF0CB6E),
     cenefa: Color(0xFFF0CB6E),
   ),
   Tapete.mapa: _Modelo(
@@ -113,6 +127,7 @@ const _modelos = {
     grabado: Color(0xD93A1E0C),
     relieve: Color(0x40FFE9C4),
     dibujo: _Dibujo.mapa,
+    herraje: Color(0xFFB87B3C),
   ),
   Tapete.granate: _Modelo(
     madera: Color(0xFF9A4A34),
@@ -121,6 +136,7 @@ const _modelos = {
     grabado: Color(0xF2F0CB6E),
     relieve: Color(0x8C2A0408),
     dibujo: _Dibujo.sol,
+    herraje: Color(0xFFF0CB6E),
     cenefa: Color(0xFFF0CB6E),
   ),
   Tapete.tapete: _Modelo(
@@ -130,6 +146,7 @@ const _modelos = {
     grabado: Color(0xD9062412),
     relieve: Color(0x33C8FFD8),
     dibujo: _Dibujo.rosa,
+    herraje: Color(0xFFC9A55A),
   ),
   Tapete.mazmorra: _Modelo(
     madera: Color(0xFF8E8E92),
@@ -138,6 +155,7 @@ const _modelos = {
     grabado: Color(0xE60E0E12),
     relieve: Color(0x38FFFFFF),
     dibujo: _Dibujo.mazmorra,
+    herraje: Color(0xFF6A6A72),
   ),
   Tapete.arcano: _Modelo(
     madera: Color(0xFF3A2E34),
@@ -146,6 +164,7 @@ const _modelos = {
     grabado: Color(0xF2E6E8F4),
     relieve: Color(0x8C12082A),
     dibujo: _Dibujo.runas,
+    herraje: Color(0xFFD8DCEC),
     cenefa: Color(0xFFD8DCEC),
   ),
   Tapete.hueso: _Modelo(
@@ -155,6 +174,17 @@ const _modelos = {
     grabado: Color(0xD94A2E14),
     relieve: Color(0x59FFFFFF),
     dibujo: _Dibujo.d20,
+    herraje: Color(0xFF9A6A3A),
+  ),
+  Tapete.calavera: _Modelo(
+    madera: Color(0xFF34343A),
+    cuero: Color(0xFF2E2E36),
+    cueroGris: true,
+    grabado: Color(0xD9D8CFB8),
+    relieve: Color(0xB3000000),
+    dibujo: _Dibujo.calavera,
+    herraje: Color(0xFF26262B),
+    hueso: Color(0xFFEDE3CC),
   ),
 };
 
@@ -179,8 +209,10 @@ class FondoBandejaPainter extends CustomPainter {
 
     // La sombra de la caja sobre la mesa.
     c.drawRRect(
-      RRect.fromRectAndRadius(fuera, const Radius.circular(7))
-          .shift(const Offset(3, 7)),
+      RRect.fromRectAndRadius(
+        fuera,
+        const Radius.circular(7),
+      ).shift(const Offset(3, 7)),
       Paint()
         ..color = Colors.black.withValues(alpha: 0.6)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
@@ -217,9 +249,16 @@ class FondoBandejaPainter extends CustomPainter {
     ]) {
       c.drawLine(a, b, junta);
     }
+    final hueso = m.hueso;
+    if (hueso != null) _cantoDeHueso(c, fuera, borde, hueso);
     c.restore();
     final cenefa = m.cenefa;
-    if (cenefa != null) _cenefa(c, fuera, borde, cenefa);
+    if (cenefa != null) {
+      _cenefa(c, fuera, borde, cenefa);
+    } else if (hueso == null) {
+      _fileteYClavos(c, fuera, m.herraje);
+    }
+    _cantoneras(c, fuera, m.herraje, hueso);
 
     // Los filos: luz arriba y a la izquierda, sombra abajo y a la derecha.
     final luz = Paint()
@@ -404,9 +443,48 @@ class FondoBandejaPainter extends CustomPainter {
           _rosa(c, r.center, medio * 0.36, color);
         case _Dibujo.mazmorra:
           _mazmorra(c, r, color);
+        case _Dibujo.calavera:
+          _calavera(c, r.center, medio * 0.4, color);
       }
       c.restore();
     }
+  }
+
+  /// El dibujo de la calavera (de game-icons, como los iconos de rol).
+  static const dibujoDeCalavera = 'lorc-crowned-skull';
+  static Path? _trazoDeCalavera;
+
+  /// Una calavera grabada en el cuero, dentro de un cerco de runas.
+  void _calavera(Canvas c, Offset o, double radio, Color color) {
+    final rnd = Random(13);
+    final trazo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..color = color;
+    c.drawCircle(o, radio * 1.12, trazo);
+    c.drawCircle(o, radio * 1.07, trazo..strokeWidth = 0.8);
+    c.drawCircle(o, radio * 0.86, trazo..strokeWidth = 1.3);
+    for (var i = 0; i < 26; i++) {
+      final a = i * 2 * pi / 26;
+      runa(
+        c,
+        o + Offset(cos(a), sin(a)) * (radio * 0.965),
+        radio * 0.058,
+        a + pi / 2,
+        trazo..strokeWidth = 1.4,
+        rnd,
+      );
+    }
+    final dibujo = _trazoDeCalavera ??= parseSvgPathData(
+      trazadosDeIconos[dibujoDeCalavera] ?? '',
+    );
+    // El lienzo del dibujo es de 512: se lleva al centro y a su tamaño.
+    final lado = radio * 1.42;
+    c.save();
+    c.translate(o.dx - lado / 2, o.dy - lado / 2);
+    c.scale(lado / 512);
+    c.drawPath(dibujo, Paint()..color = color);
+    c.restore();
   }
 
   /// Un d20 en líneas, con sus números, como grabado a fuego.
@@ -481,7 +559,11 @@ class FondoBandejaPainter extends CustomPainter {
     for (var i = 0; i < 8; i++) {
       final d = Offset(cos(i * pi / 4), sin(i * pi / 4));
       c.drawLine(o + d * (radio * 0.36), o + d * (radio * 0.54), trazo);
-      c.drawCircle(o + d * (radio * 0.58), radio * 0.025, Paint()..color = color);
+      c.drawCircle(
+        o + d * (radio * 0.58),
+        radio * 0.025,
+        Paint()..color = color,
+      );
     }
     // En el centro, un d20 pequeño.
     final hex = Path();
@@ -515,9 +597,14 @@ class FondoBandejaPainter extends CustomPainter {
     final u = r.shortestSide;
 
     // Montañas: picos con una raya de sombra.
-    for (final (x, y, n) in const [(0.22, 0.2, 5), (0.7, 0.36, 4), (0.3, 0.62, 3)]) {
+    for (final (x, y, n) in const [
+      (0.22, 0.2, 5),
+      (0.7, 0.36, 4),
+      (0.3, 0.62, 3),
+    ]) {
       for (var i = 0; i < n; i++) {
-        final o = en(x, y) +
+        final o =
+            en(x, y) +
             Offset((i - n / 2) * u * 0.075, rnd.nextDouble() * u * 0.035);
         final t = u * (0.045 + rnd.nextDouble() * 0.03);
         c.drawPath(
@@ -536,7 +623,10 @@ class FondoBandejaPainter extends CustomPainter {
     }
     // Un bosque de arbolitos.
     for (var i = 0; i < 14; i++) {
-      final o = en(0.6 + rnd.nextDouble() * 0.28, 0.66 + rnd.nextDouble() * 0.16);
+      final o = en(
+        0.6 + rnd.nextDouble() * 0.28,
+        0.66 + rnd.nextDouble() * 0.16,
+      );
       final t = u * 0.02;
       c.drawCircle(o, t, tinta);
       c.drawLine(o + Offset(0, t), o + Offset(0, t * 2), tinta);
@@ -575,7 +665,11 @@ class FondoBandejaPainter extends CustomPainter {
     }
     final cruz = en(0.62, 0.52);
     final t = u * 0.03;
-    c.drawLine(cruz - Offset(t, t), cruz + Offset(t, t), tinta..strokeWidth = 2.4);
+    c.drawLine(
+      cruz - Offset(t, t),
+      cruz + Offset(t, t),
+      tinta..strokeWidth = 2.4,
+    );
     c.drawLine(cruz - Offset(t, -t), cruz + Offset(t, -t), tinta);
     tinta.strokeWidth = 1.4;
     // La rosa de los vientos.
@@ -655,7 +749,13 @@ class FondoBandejaPainter extends CustomPainter {
     trazo.strokeWidth = 1.5;
     for (var i = 0; i < 16; i++) {
       final a = i * pi / 8 - pi / 2;
-      final largo = radio * (i % 4 == 0 ? 1.3 : i.isEven ? 0.86 : 0.52);
+      final largo =
+          radio *
+          (i % 4 == 0
+              ? 1.3
+              : i.isEven
+              ? 0.86
+              : 0.52);
       final punta = o + Offset(cos(a), sin(a)) * largo;
       final ala = radio * 0.12;
       final izq = o + Offset(cos(a - pi / 2), sin(a - pi / 2)) * ala;
@@ -717,9 +817,7 @@ class FondoBandejaPainter extends CustomPainter {
             : columnas - ancho - 1 - rnd.nextInt(2);
         final y = 1 + f * (filas ~/ franjas) + rnd.nextInt(2);
         if (y + alto >= filas) continue;
-        salas.add(
-          Rect.fromPoints(en(x, y), en(x + ancho, y + alto)),
-        );
+        salas.add(Rect.fromPoints(en(x, y), en(x + ancho, y + alto)));
       }
     }
     // Los pasillos: de cada sala a la siguiente, en escuadra.
@@ -741,7 +839,10 @@ class FondoBandejaPainter extends CustomPainter {
       );
     }
     for (final sala in salas) {
-      c.drawRect(sala, Paint()..color = color.withValues(alpha: color.a * 0.16));
+      c.drawRect(
+        sala,
+        Paint()..color = color.withValues(alpha: color.a * 0.16),
+      );
       c.drawRect(sala, muro);
       // Una columna o un cofre en alguna.
       if (rnd.nextBool()) {
@@ -760,6 +861,237 @@ class FondoBandejaPainter extends CustomPainter {
   }
 
   /// La cenefa del canto: dos hilos trenzados.
+  /// El canto tallado en hueso: marfil con su brillo y, cada poco, una
+  /// muesca, como una ristra de falanges.
+  void _cantoDeHueso(Canvas c, Rect fuera, Rect dentro, Color color) {
+    final claro = Color.lerp(color, Colors.white, 0.5)!;
+    final oscuro = Color.lerp(color, const Color(0xFF6B5A3C), 0.55)!;
+    for (var lado = 0; lado < 4; lado++) {
+      final tumbado = lado.isEven;
+      c.drawPath(
+        _trapecio(fuera, dentro, lado),
+        Paint()
+          ..shader =
+              LinearGradient(
+                begin: tumbado ? Alignment.topCenter : Alignment.centerLeft,
+                end: tumbado ? Alignment.bottomCenter : Alignment.centerRight,
+                colors: lado == 0 || lado == 3
+                    ? [claro, color, oscuro]
+                    : [oscuro, color, claro],
+                stops: const [0, 0.5, 1],
+              ).createShader(switch (lado) {
+                0 => Rect.fromLTRB(
+                  fuera.left,
+                  fuera.top,
+                  fuera.right,
+                  dentro.top,
+                ),
+                1 => Rect.fromLTRB(
+                  dentro.right,
+                  fuera.top,
+                  fuera.right,
+                  fuera.bottom,
+                ),
+                2 => Rect.fromLTRB(
+                  fuera.left,
+                  dentro.bottom,
+                  fuera.right,
+                  fuera.bottom,
+                ),
+                _ => Rect.fromLTRB(
+                  fuera.left,
+                  fuera.top,
+                  dentro.left,
+                  fuera.bottom,
+                ),
+              }),
+      );
+    }
+    // Las muescas entre hueso y hueso, y las grietas finas del marfil.
+    final surco = Paint()
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF3A2E1C).withValues(alpha: 0.6);
+    final brillo = Paint()
+      ..strokeWidth = 1
+      ..color = Colors.white.withValues(alpha: 0.55);
+    final grieta = Paint()
+      ..strokeWidth = 0.6
+      ..color = const Color(0xFF5A4A30).withValues(alpha: 0.35);
+    final rnd = Random(7);
+    void lado(Offset a, Offset b, Offset haciaDentro) {
+      final largo = (b - a).distance;
+      final d = (b - a) / largo;
+      final tramos = max(3, (largo / 30).round());
+      for (var i = 1; i < tramos; i++) {
+        final p = a + d * (largo * i / tramos);
+        c.drawLine(p + haciaDentro * 2, p + haciaDentro * (canto - 2), surco);
+        c.drawLine(
+          p + d * 1.4 + haciaDentro * 2.5,
+          p + d * 1.4 + haciaDentro * (canto - 2.5),
+          brillo,
+        );
+      }
+      for (var i = 0; i < tramos; i++) {
+        final p =
+            a +
+            d * (largo * (i + 0.2 + rnd.nextDouble() * 0.6) / tramos) +
+            haciaDentro * (3 + rnd.nextDouble() * 4);
+        c.drawLine(p, p + d * (4 + rnd.nextDouble() * 6) + haciaDentro, grieta);
+      }
+    }
+
+    const m = canto + 12;
+    lado(
+      fuera.topLeft.translate(m, 0),
+      fuera.topRight.translate(-m, 0),
+      const Offset(0, 1),
+    );
+    lado(
+      fuera.bottomLeft.translate(m, 0),
+      fuera.bottomRight.translate(-m, 0),
+      const Offset(0, -1),
+    );
+    lado(
+      fuera.topLeft.translate(0, m),
+      fuera.bottomLeft.translate(0, -m),
+      const Offset(1, 0),
+    );
+    lado(
+      fuera.topRight.translate(0, m),
+      fuera.bottomRight.translate(0, -m),
+      const Offset(-1, 0),
+    );
+  }
+
+  /// En los cantos lisos: un filete de metal embutido a lo largo y un clavo
+  /// de cabeza redonda cada poco.
+  void _fileteYClavos(Canvas c, Rect fuera, Color metal) {
+    final medio = fuera.deflate(canto / 2);
+    const m = canto + 16;
+    final filete = Paint()
+      ..strokeWidth = 1.2
+      ..color = metal.withValues(alpha: 0.8);
+    final sombra = Paint()
+      ..strokeWidth = 1
+      ..color = Colors.black.withValues(alpha: 0.4);
+    void lado(Offset a, Offset b) {
+      final largo = (b - a).distance;
+      final d = (b - a) / largo;
+      final n = Offset(-d.dy, d.dx);
+      c.drawLine(a + n * 0.9, b + n * 0.9, sombra);
+      c.drawLine(a, b, filete);
+      final clavos = max(2, (largo / 58).round());
+      for (var i = 0; i <= clavos; i++) {
+        _clavo(c, a + d * (largo * i / clavos), 2.5, metal);
+      }
+    }
+
+    lado(Offset(medio.left + m, medio.top), Offset(medio.right - m, medio.top));
+    lado(
+      Offset(medio.left + m, medio.bottom),
+      Offset(medio.right - m, medio.bottom),
+    );
+    lado(
+      Offset(medio.left, medio.top + m),
+      Offset(medio.left, medio.bottom - m),
+    );
+    lado(
+      Offset(medio.right, medio.top + m),
+      Offset(medio.right, medio.bottom - m),
+    );
+  }
+
+  void _clavo(Canvas c, Offset o, double r, Color metal) {
+    c.drawCircle(
+      o.translate(0.6, 0.9),
+      r,
+      Paint()..color = Colors.black.withValues(alpha: 0.55),
+    );
+    c.drawCircle(
+      o,
+      r,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(-0.4, -0.5),
+          colors: [
+            Color.lerp(metal, Colors.white, 0.65)!,
+            metal,
+            Color.lerp(metal, Colors.black, 0.55)!,
+          ],
+        ).createShader(Rect.fromCircle(center: o, radius: r)),
+    );
+  }
+
+  /// Las cantoneras: una escuadra de metal en cada esquina, con su filo y
+  /// sus clavos. En la bandeja de hueso, los clavos son de marfil.
+  void _cantoneras(Canvas c, Rect fuera, Color metal, Color? hueso) {
+    const brazo = canto + 15.0;
+    const g = canto + 1.0;
+    final clavo = hueso ?? Color.lerp(metal, Colors.white, 0.25)!;
+    for (final (esquina, sx, sy) in [
+      (fuera.topLeft, 1.0, 1.0),
+      (fuera.topRight, -1.0, 1.0),
+      (fuera.bottomRight, -1.0, -1.0),
+      (fuera.bottomLeft, 1.0, -1.0),
+    ]) {
+      c.save();
+      c.translate(esquina.dx, esquina.dy);
+      c.scale(sx, sy);
+      // La escuadra, con el pico de dentro recortado en curva.
+      final forma = Path()
+        ..moveTo(0, 0)
+        ..lineTo(brazo, 0)
+        ..lineTo(brazo - 4, g)
+        ..lineTo(g + 5, g)
+        ..quadraticBezierTo(g, g, g, g + 5)
+        ..lineTo(g, brazo - 4)
+        ..lineTo(0, brazo)
+        ..close();
+      c.drawPath(
+        forma.shift(const Offset(0.8, 1.2)),
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.5)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
+      );
+      c.drawPath(
+        forma,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(metal, Colors.white, 0.45)!,
+              metal,
+              Color.lerp(metal, Colors.black, 0.45)!,
+            ],
+          ).createShader(const Rect.fromLTWH(0, 0, brazo, brazo)),
+      );
+      c.drawPath(
+        forma,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.black.withValues(alpha: 0.6),
+      );
+      // Un filete grabado y tres clavos.
+      c.drawPath(
+        Path()
+          ..moveTo(brazo - 7, 3)
+          ..lineTo(3, 3)
+          ..lineTo(3, brazo - 7),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.white.withValues(alpha: 0.35),
+      );
+      _clavo(c, const Offset(g / 2, g / 2), 2.6, clavo);
+      _clavo(c, const Offset(brazo - 8, g / 2), 2, clavo);
+      _clavo(c, const Offset(g / 2, brazo - 8), 2, clavo);
+      c.restore();
+    }
+  }
+
   void _cenefa(Canvas c, Rect fuera, Rect dentro, Color color) {
     final medio = fuera.deflate(canto / 2);
     final oro = Paint()
@@ -775,7 +1107,9 @@ class FondoBandejaPainter extends CustomPainter {
         final hilo = Path();
         for (var i = 0; i <= ondas * 8; i++) {
           final t = i / (ondas * 8);
-          final p = a + d * (largo * t) +
+          final p =
+              a +
+              d * (largo * t) +
               n * (sin(t * ondas * 2 * pi + fase) * canto * 0.26);
           i == 0 ? hilo.moveTo(p.dx, p.dy) : hilo.lineTo(p.dx, p.dy);
         }
@@ -783,19 +1117,11 @@ class FondoBandejaPainter extends CustomPainter {
       }
     }
 
-    final m = medio.deflate(8);
+    final m = medio.deflate(canto + 12);
     lado(Offset(m.left, medio.top), Offset(m.right, medio.top));
     lado(Offset(m.left, medio.bottom), Offset(m.right, medio.bottom));
     lado(Offset(medio.left, m.top), Offset(medio.left, m.bottom));
     lado(Offset(medio.right, m.top), Offset(medio.right, m.bottom));
-    for (final p in [
-      medio.topLeft,
-      medio.topRight,
-      medio.bottomLeft,
-      medio.bottomRight,
-    ]) {
-      c.drawPath(rombo(p, 3.6), Paint()..color = color);
-    }
   }
 
   @override

@@ -23,6 +23,18 @@ double hastaParar(Mesa mesa, {double tope = 20}) {
 
 void main() {
   group('La física de la bandeja', () {
+    test('un dado que gira como una peonza se para enseguida', () {
+      final mesa = Mesa(azar: Random(3))
+        ..medir(300, 420)
+        ..poner(dadosDe([20]));
+      // De pie en el suelo, sin avanzar, girando sobre sí mismo a seis
+      // vueltas por segundo: antes se quedaba así varios segundos.
+      mesa.dados.single
+        ..dormido = false
+        ..w = const V3(0, 0, 40);
+      expect(hastaParar(mesa), lessThan(1.6));
+    });
+
     test('tras lanzarlos, los dados acaban parándose y dentro de la caja', () {
       final mesa = Mesa(azar: Random(1))
         ..medir(300, 420)

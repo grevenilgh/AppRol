@@ -20,7 +20,10 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final ajustes = await Ajustes.cargar();
   await Texturas.cargar();
-  final partida = await Partida.cargar(Almacen.delAparato());
+  final partida = await Partida.cargar(
+    Almacen.delAparato(),
+    biblioteca: Almacen.delAparato('biblioteca'),
+  );
   if (kIsWeb && partida.vacia) await _partidaDePruebas(partida);
   final updater = Updater();
   if (Updater.supported) updater.check();

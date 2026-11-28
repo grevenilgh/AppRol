@@ -151,6 +151,27 @@ class _AjustesPageState extends State<AjustesPage> {
                             fs: FontStyle.italic,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        Boton(
+                          'Cargar la biblioteca',
+                          icono: Icons.local_library_outlined,
+                          alTocar: _importarBiblioteca,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          widget.partida.biblioteca.isEmpty
+                              ? 'La biblioteca está vacía. Sale del mismo '
+                                    'Excel (pestaña CATALOGO) y no toca la '
+                                    'partida.'
+                              : 'Hay ${widget.partida.biblioteca.length} conjuros en '
+                                    'la biblioteca. Cargarla de nuevo no toca '
+                                    'la partida.',
+                          style: e.texto(
+                            14.5,
+                            c: e.suave,
+                            fs: FontStyle.italic,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -219,6 +240,32 @@ class _AjustesPageState extends State<AjustesPage> {
     partida.importar(nueva);
     await partida.guardarYa();
     if (mounted) aviso(context, 'Partida importada.');
+  }
+
+  /// Trae solo la biblioteca de conjuros del Excel: la partida no se toca.
+  Future<void> _importarBiblioteca() async {
+    final int cuantos;
+    try {
+      final fichero = await FilePicker.pickFile();
+      if (fichero == null) return;
+      cuantos = widget.partida.importarBiblioteca(
+        leerPartida(await fichero.readAsBytes()),
+      );
+    } on FicheroNoValido catch (error) {
+      if (mounted) aviso(context, error.motivo);
+      return;
+    } catch (_) {
+      if (mounted) aviso(context, 'No se ha podido abrir el fichero.');
+      return;
+    }
+    if (!mounted) return;
+    setState(() {});
+    aviso(
+      context,
+      cuantos == 0
+          ? 'Ese fichero no trae la biblioteca (pestaña CATALOGO).'
+          : 'Biblioteca cargada: $cuantos conjuros.',
+    );
   }
 
   Future<void> _guardarCopia() async {

@@ -31,7 +31,12 @@ class DadosPage extends StatefulWidget {
     required this.engranaje,
     required this.activa,
     required this.ajustes,
+    this.pedido,
   });
+
+  /// Una tirada pedida desde otra sección (la ficha): al llegar, se pone
+  /// en la bandeja y se lanza.
+  final ValueNotifier<Formula?>? pedido;
 
   /// De aquí salen la bandeja y el juego de dados elegidos, y aquí se
   /// guarda el juego cuando se cambia.
@@ -69,6 +74,28 @@ class _DadosPageState extends State<DadosPage> {
     super.initState();
     _prever();
     _cargar();
+    widget.pedido?.addListener(_atender);
+  }
+
+  @override
+  void dispose() {
+    widget.pedido?.removeListener(_atender);
+    super.dispose();
+  }
+
+  /// Pone en la bandeja la tirada pedida y la lanza. No se guarda como
+  /// «la última»: esa es la que se elige aquí.
+  void _atender() {
+    final pedida = widget.pedido?.value;
+    if (pedida == null || pedida.vacia) return;
+    widget.pedido!.value = null;
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _formula = pedida;
+      _prever();
+      _lanzamiento++;
+      _rodando = true;
+    });
   }
 
   // --- Lo que se recuerda entre una vez y otra -------------------------------
@@ -572,9 +599,7 @@ class _DadosPageState extends State<DadosPage> {
                           child: SizedBox(
                             width: 250,
                             height: 190,
-                            child: CustomPaint(
-                              painter: FondoBandejaPainter(t),
-                            ),
+                            child: CustomPaint(painter: FondoBandejaPainter(t)),
                           ),
                         ),
                       ),

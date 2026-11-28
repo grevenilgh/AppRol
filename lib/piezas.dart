@@ -400,19 +400,47 @@ Future<T?> hoja<T>(
           ),
           child: SafeArea(
             top: false,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(titulo, style: e.titulo(19)),
-                  const SizedBox(height: 6),
-                  Divisor(e),
-                  const SizedBox(height: 12),
-                  Builder(builder: builder),
-                ],
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // La cabecera no se mueve con la lista: tirando de ella
+                // hacia abajo se cierra la hoja, y lleva la X de cerrar.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 7, 8, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 38,
+                          height: 4,
+                          margin: const EdgeInsets.only(right: 12),
+                          decoration: BoxDecoration(
+                            color: e.suave.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(child: Text(titulo, style: e.titulo(19))),
+                          IconButton(
+                            tooltip: 'Cerrar',
+                            onPressed: () => Navigator.of(context).maybePop(),
+                            icon: Icon(Icons.close, color: e.suave),
+                          ),
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Divisor(e),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(child: _CuerpoDeHoja(builder)),
+              ],
             ),
           ),
         ),
@@ -420,6 +448,48 @@ Future<T?> hoja<T>(
     );
   },
 );
+
+/// Lo de dentro de una hoja. Si es largo se desliza; y si, estando arriba
+/// del todo, se sigue tirando hacia abajo, la hoja se cierra.
+class _CuerpoDeHoja extends StatefulWidget {
+  const _CuerpoDeHoja(this.builder);
+
+  final WidgetBuilder builder;
+
+  @override
+  State<_CuerpoDeHoja> createState() => _CuerpoDeHojaState();
+}
+
+class _CuerpoDeHojaState extends State<_CuerpoDeHoja> {
+  /// Lo que se lleva tirado hacia abajo de más en este gesto.
+  double _tirado = 0;
+  bool _cerrando = false;
+
+  bool _alDeslizar(ScrollNotification n) {
+    if (n is ScrollStartNotification || n is ScrollEndNotification) {
+      _tirado = 0;
+    } else if (n is OverscrollNotification &&
+        n.dragDetails != null &&
+        n.overscroll < 0) {
+      _tirado -= n.overscroll;
+      if (_tirado > 60 && !_cerrando) {
+        _cerrando = true;
+        Navigator.of(context).maybePop();
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+    onNotification: _alDeslizar,
+    child: SingleChildScrollView(
+      physics: const ClampingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+      child: Builder(builder: widget.builder),
+    ),
+  );
+}
 
 /// Pregunta de sí o no. Devuelve true si se dijo que sí.
 Future<bool> confirmar(

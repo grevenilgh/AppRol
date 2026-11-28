@@ -11,8 +11,8 @@ import 'package:xml/xml.dart';
 // Los dos acaban en lo mismo: un mapa con una lista de filas por pestaña,
 // que es lo que entiende `Partida.importar`.
 
-/// Las pestañas que se traen. El catálogo de conjuros se deja fuera: pesa
-/// mucho y la biblioteca irá dentro de la app.
+/// Las pestañas que se traen. El `CATALOGO` es la biblioteca de conjuros:
+/// no va dentro de la app, así que se trae de la hoja del usuario.
 const pestanasQueSeTraen = [
   'PERSONAJES',
   'OBJETOS',
@@ -22,6 +22,7 @@ const pestanasQueSeTraen = [
   'RANURAS',
   'FICHA',
   'FOTOS',
+  'CATALOGO',
 ];
 
 class FicheroNoValido implements Exception {
@@ -168,5 +169,7 @@ String resumen(Map<String, dynamic> partida) {
     if (n('CONJUROS') > 0) cuenta(n('CONJUROS'), 'conjuro', 'conjuros'),
     if (n('NOTAS') > 0) cuenta(n('NOTAS'), 'nota', 'notas'),
     if (n('FICHA') > 0) cuenta(n('FICHA'), 'dato de ficha', 'datos de ficha'),
+    if (n('CATALOGO') > 0)
+      'biblioteca de ${n('CATALOGO')} conjuros',
   ].join(', ');
 }

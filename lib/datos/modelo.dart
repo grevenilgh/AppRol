@@ -339,3 +339,406 @@ class Movimiento {
     };
   }
 }
+
+// --- Conjuros ---------------------------------------------------------------
+
+/// Las escuelas de magia, tal como se guardan (ASCII y minúsculas), con su
+/// nombre para enseñar.
+const escuelas = {
+  'abjuracion': 'Abjuración',
+  'adivinacion': 'Adivinación',
+  'conjuracion': 'Conjuración',
+  'encantamiento': 'Encantamiento',
+  'evocacion': 'Evocación',
+  'ilusion': 'Ilusión',
+  'nigromancia': 'Nigromancia',
+  'transmutacion': 'Transmutación',
+};
+
+String nombreNivel(int nivel) => nivel == 0 ? 'Trucos' : 'Nivel $nivel';
+
+/// Un conjuro, tanto de un personaje como de la biblioteca: son la misma
+/// ficha. En la biblioteca [personaje] va vacío y hay [clases] y [fuente].
+class Conjuro {
+  Conjuro({
+    String? id,
+    this.personaje = '',
+    required this.nombre,
+    this.nivel = 0,
+    this.escuela = '',
+    this.tiempo = '',
+    this.alcance = '',
+    this.componentes = '',
+    this.duracion = '',
+    this.concentracion = false,
+    this.ritual = false,
+    this.preparado = false,
+    this.descripcion = '',
+    this.etiquetas = '',
+    this.nombreEN = '',
+    this.ataqueSalvar = '',
+    this.tipoDano = '',
+    this.dado = '',
+    this.area = '',
+    this.materialNota = '',
+    this.clases = '',
+    this.fuente = '',
+  }) : id = id ?? uid();
+
+  factory Conjuro.deFila(Map<String, dynamic> f) => Conjuro(
+    id: _id(f['ID']),
+    personaje: _texto(f['Personaje']),
+    nombre: _texto(f['Nombre']),
+    nivel: _entero(f['Nivel']).clamp(0, 9),
+    escuela: paraBuscar(_texto(f['Escuela'])),
+    tiempo: _texto(f['Tiempo']),
+    alcance: _texto(f['Alcance']),
+    componentes: _texto(f['Componentes']),
+    duracion: _texto(f['Duracion']),
+    concentracion: _si(f['Concentracion']),
+    ritual: _si(f['Ritual']),
+    preparado: _si(f['Preparado']),
+    descripcion: _texto(f['Descripcion']),
+    etiquetas: _texto(f['Etiquetas']),
+    nombreEN: _texto(f['NombreEN']),
+    ataqueSalvar: _texto(f['AtaqueSalvar']),
+    tipoDano: _texto(f['TipoDano']),
+    dado: _texto(f['Dado']),
+    area: _texto(f['Area']),
+    materialNota: _texto(f['MaterialNota']),
+    clases: _texto(f['Clases']),
+    fuente: _texto(f['Fuente']),
+  );
+
+  final String id;
+  String personaje;
+  String nombre;
+
+  /// 0 = truco.
+  int nivel;
+  String escuela;
+
+  /// Texto libre a propósito («1 acción adicional», «60 pies», «V, S, M»):
+  /// no hay nada que calcular y así se copian tal cual del manual.
+  String tiempo;
+  String alcance;
+  String componentes;
+  String duracion;
+  bool concentracion;
+  bool ritual;
+  bool preparado;
+  String descripcion;
+  String etiquetas;
+
+  /// El nombre en inglés: sirve para reconocer traducciones malas.
+  String nombreEN;
+
+  /// Lo que se lee en la mesa al lanzarlo.
+  String ataqueSalvar;
+  String tipoDano;
+  String dado;
+  String area;
+  String materialNota;
+
+  /// Solo en la biblioteca.
+  String clases;
+  String fuente;
+
+  /// Una copia para dárselo a [personaje]. Copia la ficha entera, no la
+  /// enlaza: borrar de la biblioteca no deja a nadie sin sus conjuros.
+  Conjuro copiaPara(String personaje) => Conjuro(
+    personaje: personaje,
+    nombre: nombre,
+    nivel: nivel,
+    escuela: escuela,
+    tiempo: tiempo,
+    alcance: alcance,
+    componentes: componentes,
+    duracion: duracion,
+    concentracion: concentracion,
+    ritual: ritual,
+    descripcion: descripcion,
+    etiquetas: etiquetas,
+    nombreEN: nombreEN,
+    ataqueSalvar: ataqueSalvar,
+    tipoDano: tipoDano,
+    dado: dado,
+    area: area,
+    materialNota: materialNota,
+  );
+
+  Map<String, dynamic> aFila() => {
+    'ID': id,
+    'Personaje': personaje,
+    'Nombre': nombre,
+    'Nivel': nivel,
+    'Escuela': escuela,
+    'Tiempo': tiempo,
+    'Alcance': alcance,
+    'Componentes': componentes,
+    'Duracion': duracion,
+    'Concentracion': concentracion,
+    'Ritual': ritual,
+    'Preparado': preparado,
+    'Descripcion': descripcion,
+    'Etiquetas': etiquetas,
+    'NombreEN': nombreEN,
+    'AtaqueSalvar': ataqueSalvar,
+    'TipoDano': tipoDano,
+    'Dado': dado,
+    'Area': area,
+    'MaterialNota': materialNota,
+  };
+
+  /// La fila de la biblioteca, con sus columnas.
+  Map<String, dynamic> aFilaDeCatalogo() => {
+    'ID': id,
+    'Nombre': nombre,
+    'NombreEN': nombreEN,
+    'Nivel': nivel,
+    'Escuela': escuela,
+    'Tiempo': tiempo,
+    'Alcance': alcance,
+    'Componentes': componentes,
+    'MaterialNota': materialNota,
+    'Duracion': duracion,
+    'Concentracion': concentracion,
+    'Ritual': ritual,
+    'AtaqueSalvar': ataqueSalvar,
+    'TipoDano': tipoDano,
+    'Dado': dado,
+    'Clases': clases,
+    'Area': area,
+    'Descripcion': descripcion,
+    'Fuente': fuente,
+  };
+}
+
+/// Los espacios de conjuro de un nivel. [usadas] son las GASTADAS, no las
+/// libres: así bajar el total no deja números imposibles y el descanso
+/// largo es poner [usadas] a 0.
+class Ranura {
+  Ranura({
+    String? id,
+    required this.personaje,
+    required this.nivel,
+    this.total = 0,
+    this.usadas = 0,
+  }) : id = id ?? uid();
+
+  factory Ranura.deFila(Map<String, dynamic> f) => Ranura(
+    id: _id(f['ID']),
+    personaje: _texto(f['Personaje']),
+    nivel: _entero(f['Nivel']),
+    total: _entero(f['Total']),
+    usadas: _entero(f['Usadas']),
+  );
+
+  final String id;
+  String personaje;
+  int nivel;
+  int total;
+  int usadas;
+
+  int get libres => (total - usadas).clamp(0, total);
+
+  Map<String, dynamic> aFila() => {
+    'ID': id,
+    'Personaje': personaje,
+    'Nivel': nivel,
+    'Total': total,
+    'Usadas': usadas,
+  };
+}
+
+// --- Notas ------------------------------------------------------------------
+
+class Nota {
+  Nota({
+    String? id,
+    required this.personaje,
+    String? fecha,
+    this.titulo = '',
+    this.texto = '',
+    this.etiquetas = '',
+    this.fijada = false,
+  }) : id = id ?? uid(),
+       fecha = fecha ?? hoy();
+
+  factory Nota.deFila(Map<String, dynamic> f) => Nota(
+    id: _id(f['ID']),
+    personaje: _texto(f['Personaje']),
+    fecha: _fecha(f['Fecha']),
+    titulo: _texto(f['Titulo']),
+    texto: _texto(f['Texto']),
+    etiquetas: _texto(f['Etiquetas']),
+    fijada: _si(f['Fijada']),
+  );
+
+  final String id;
+  String personaje;
+  String fecha;
+  String titulo;
+  String texto;
+  String etiquetas;
+  bool fijada;
+
+  Map<String, dynamic> aFila() => {
+    'ID': id,
+    'Personaje': personaje,
+    'Fecha': fecha,
+    'Titulo': titulo,
+    'Texto': texto,
+    'Etiquetas': etiquetas,
+    'Fijada': fijada,
+  };
+}
+
+// --- Ficha ------------------------------------------------------------------
+
+/// Los bloques de la ficha, en el orden de la hoja de papel.
+const bloquesDeFicha = [
+  'Identidad',
+  'Combate',
+  'Atributos',
+  'Tiradas de salvación',
+  'Habilidades',
+  'Ataques',
+  'Conjuros',
+  'Competencias e idiomas',
+  'Rasgos y atributos',
+  'Personalidad',
+  'Aspecto',
+  'Historia',
+  'Otros',
+];
+
+/// Los campos de la ficha que la app toca por su cuenta (el resto son texto
+/// libre). Tienen que llamarse igual que en la app web.
+const pgMaximos = 'Puntos de golpe máximos';
+const pgActuales = 'Puntos de golpe actuales';
+const pgTemporales = 'Puntos de golpe temporales';
+const exitosMuerte = 'Éxitos contra muerte';
+const fallosMuerte = 'Fallos contra muerte';
+const inspiracion = 'Inspiración';
+
+/// Un dato de la ficha. **La ficha no calcula nada**: el valor es texto y
+/// se enseña tal cual (la CA puede ser «15+1 capa»).
+class DatoFicha {
+  DatoFicha({
+    String? id,
+    required this.personaje,
+    required this.bloque,
+    required this.campo,
+    this.valor = '',
+    this.orden = 999,
+    this.origen = 'mano',
+  }) : id = id ?? uid();
+
+  factory DatoFicha.deFila(Map<String, dynamic> f) {
+    // Los números de la hoja llegan como «63.0»: se les quita el «.0», y
+    // nada más. No se tocan los signos ni las sumas.
+    var valor = _texto(f['Valor']);
+    if (RegExp(r'^-?\d+\.0$').hasMatch(valor)) {
+      valor = valor.substring(0, valor.length - 2);
+    }
+    return DatoFicha(
+      id: _id(f['ID']),
+      personaje: _texto(f['Personaje']),
+      bloque: _texto(f['Bloque']).isEmpty ? 'Otros' : _texto(f['Bloque']),
+      campo: _texto(f['Campo']),
+      valor: valor,
+      orden: _entero(f['Orden'], siVacio: 999),
+      origen: _texto(f['Origen']).isEmpty ? 'mano' : _texto(f['Origen']),
+    );
+  }
+
+  final String id;
+  String personaje;
+  String bloque;
+  String campo;
+  String valor;
+  int orden;
+
+  /// `pdf` (la trajo el importador) o `mano` (escrita o corregida a mano).
+  /// Lo de mano no se pisa al volver a importar el PDF.
+  String origen;
+
+  bool get aMano => origen == 'mano';
+
+  Map<String, dynamic> aFila() => {
+    'ID': id,
+    'Personaje': personaje,
+    'Bloque': bloque,
+    'Campo': campo,
+    'Valor': valor,
+    'Orden': orden,
+    'Origen': origen,
+  };
+}
+
+// --- Tiradas ----------------------------------------------------------------
+
+final _separadorDeTirada = RegExp(r'\s*[·;|]\s*|\s*,\s*(?!\d)');
+final _competente = RegExp(r'(^|\s)competentes?(\s|$)', caseSensitive: false);
+final _numeroYResto = RegExp(r'^([+\-−]?\d+(?:[.,]\d+)?)\s*(.*)$');
+
+/// Parte el valor de una salvación o de una habilidad en las tres cosas
+/// que lleva: el modificador (que va grande), si es competente (la casilla
+/// marcada) y lo anotado a mano («+1 capa»), que va aparte.
+///
+/// Es TOLERANTE a propósito, porque se escribe a mano y en el móvil: valen
+/// «·», «;», «|» y la coma como separadores, «competente» se reconoce esté
+/// donde esté, y «+6 competente +1 capa», sin separar, también se entiende.
+/// No calcula nada: solo reparte lo que está escrito.
+({String mod, bool competente, String extra}) partirTirada(String valor) {
+  var competente = false;
+  final piezas = <String>[];
+  for (final trozo in valor.split(_separadorDeTirada)) {
+    var x = trozo.trim();
+    if (x.isEmpty) continue;
+    final sin = x.replaceAll(_competente, ' ').trim();
+    if (sin != x) {
+      competente = true;
+      x = sin;
+    }
+    if (x.isNotEmpty) piezas.add(x);
+  }
+  var mod = '';
+  if (piezas.isNotEmpty) {
+    final m = _numeroYResto.firstMatch(piezas.first);
+    if (m != null) {
+      mod = m.group(1)!;
+      final resto = m.group(2)!;
+      if (resto.isEmpty) {
+        piezas.removeAt(0);
+      } else {
+        piezas[0] = resto;
+      }
+    } else {
+      mod = piezas.removeAt(0);
+    }
+  }
+  return (mod: mod, competente: competente, extra: piezas.join(' · '));
+}
+
+/// El nombre de una habilidad sin el «(Des)» del final, para ordenarlas
+/// como en la hoja de papel en castellano.
+String sinAtributo(String habilidad) =>
+    habilidad.replaceFirst(RegExp(r'\s*\([^()]*\)\s*$'), '');
+
+final _sumando = RegExp(r'([+\-−])\s*(\d+)(?![\d.,]*\d)(?!\s*d\d)');
+
+/// Lo que suman los extras de una tirada, para cuando se tiran los dados:
+/// «+1 capa · +1 anillo» → 2; «+3» → 3; «−1 maldición» → −1. Solo cuentan
+/// los números con su signo delante, y no los dados («+1d4» no es un +1).
+/// Es lo único que se suma en toda la ficha, y solo para proponer el
+/// modificador de la tirada, que se puede cambiar antes de tirar.
+int sumaDeExtras(String extra) {
+  var suma = 0;
+  for (final m in _sumando.allMatches(extra)) {
+    final n = int.parse(m.group(2)!);
+    suma += m.group(1) == '+' ? n : -n;
+  }
+  return suma;
+}

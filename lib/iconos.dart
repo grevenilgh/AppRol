@@ -66,3 +66,70 @@ class _IconoPainter extends CustomPainter {
   bool shouldRepaint(_IconoPainter old) =>
       old.nombre != nombre || old.color != color || old.brillo != brillo;
 }
+
+/// El dibujo de rol de cada tipo de objeto ('' = sin clasificar).
+const dibujoDeTipo = {
+  'arma': 'lorc-broadsword',
+  'armadura': 'lorc-breastplate',
+  'escudo': 'lorc-checked-shield',
+  'municion': 'delapouite-quiver',
+  'consumible': 'lorc-round-bottom-flask',
+  'magico': 'lorc-crystal-ball',
+  'tesoro': 'lorc-gems',
+  'herramienta': 'delapouite-lockpicks',
+  'ropa': 'lorc-robe',
+  'montura': 'lorc-horse-head',
+  '': 'lorc-knapsack',
+};
+
+/// El dibujo de rol de cada escuela de magia ('' = sin escuela).
+const dibujoDeEscuela = {
+  'abjuracion': 'lorc-magic-shield',
+  'adivinacion': 'lorc-third-eye',
+  'conjuracion': 'lorc-magic-portal',
+  'encantamiento': 'lorc-charm',
+  'evocacion': 'lorc-fireball',
+  'ilusion': 'lorc-drama-masks',
+  'nigromancia': 'lorc-skull-crossed-bones',
+  'transmutacion': 'lorc-cycle',
+  '': 'lorc-magic-swirl',
+};
+
+/// El emblema de cada clase. La clave es un trozo de su nombre, sin
+/// acentos, que valga para «Bardo», «Clériga», «Pícaro 3 / Guerrero 2»…
+const _dibujosDeClase = {
+  'bard': 'lorc-lyre',
+  'guerrer': 'lorc-crossed-swords',
+  'mag': 'lorc-wizard-staff',
+  'picar': 'lorc-daggers',
+  'cleri': 'lorc-holy-symbol',
+  'paladin': 'lorc-winged-sword',
+  'barbar': 'lorc-battle-axe',
+  'explorador': 'lorc-high-shot',
+  'druida': 'lorc-sprout',
+  'monje': 'lorc-meditation',
+  'hechicer': 'lorc-fire-silhouette',
+  'bruj': 'lorc-evil-book',
+};
+
+/// El emblema de la clase que diga [claseYNivel] («Bardo Lvl. 7»), o null
+/// si no se reconoce. Con varias clases, la que se escribió primero.
+String? dibujoDeClase(String claseYNivel) {
+  final t = claseYNivel
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u');
+  String? mejor;
+  var sitio = 1 << 30;
+  for (final c in _dibujosDeClase.entries) {
+    final i = t.indexOf(RegExp(r'\b' + c.key));
+    if (i >= 0 && i < sitio) {
+      sitio = i;
+      mejor = c.value;
+    }
+  }
+  return mejor;
+}
