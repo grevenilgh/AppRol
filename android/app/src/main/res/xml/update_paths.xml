@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo que la app pasa a otras apps: la APK nueva que descarga
+     lib/updater.dart (en la caché de la app), para el instalador. -->
+<paths>
+    <cache-path name="updates" path="updates/"/>
+</paths>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "maquetas",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tool/servir.js"],
+      "port": 8770
+    }
+  ]
+}

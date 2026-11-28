@@ -1,0 +1,9 @@
+Iconos de game-icons.net, licencia Creative Commons Attribution 3.0
+(https://creativecommons.org/licenses/by/3.0/).
+
+- delapouite-backpack, delapouite-rolling-dices, delapouite-scroll-quill:
+  Delapouite, https://delapouite.com
+- lorc-fairy-wand, lorc-scroll-unfurled: Lorc, https://lorcblog.blogspot.com
+
+Se les ha quitado el fondo negro. tool/generar-iconos.js los convierte en
+lib/iconos_datos.dart, que es lo que usa la app.
