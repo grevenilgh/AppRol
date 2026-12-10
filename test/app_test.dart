@@ -342,9 +342,13 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text('Grimorio'));
-      await tester.pump();
+      // Los temas van plegados: se abre la hoja y se elige.
+      await tester.tap(find.bySemanticsLabel(RegExp('^Cambiar el tema')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('^Tema Grimorio')));
+      await tester.pumpAndSettle();
       expect(ajustes.temaFijo, grimorio.id);
+      expect(find.bySemanticsLabel(RegExp('^Tema Grimorio')), findsNothing); // se cierra
 
       // La versión queda abajo del todo: hay que bajar hasta verla.
       await tester.scrollUntilVisible(

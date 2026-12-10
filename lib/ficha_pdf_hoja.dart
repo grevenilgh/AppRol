@@ -9,7 +9,7 @@ import 'piezas.dart';
 // Importar la ficha de un personaje desde la hoja rellenable en PDF: elegir
 // el fichero, enseñar lo que trae y, solo si se confirma, guardarlo. Al
 // acabar se dice lo que no ha salido redondo (conjuros que no están en la
-// biblioteca, emparejados por parecido o de otro nivel).
+// Libro, emparejados por parecido o de otro nivel).
 
 Future<void> importarFichaPdf(
   BuildContext context,
@@ -60,7 +60,7 @@ Future<void> importarFichaPdf(
 
   final conjuros = prepararConjurosPdf(
     campos,
-    partida.biblioteca,
+    partida.conjurosOficiales,
     partida.conjurosDe(p.nombre),
   );
   final nuevos = conjuros.where((c) => c.como != Emparejado.repetido).toList();
@@ -117,15 +117,15 @@ Future<void> importarFichaPdf(
           ),
           if (sin.isNotEmpty)
             _Nota(
-              'No están en la biblioteca',
-              'Han entrado solo con el nombre y el nivel, sin descripción. '
-                  'Puedes completarlos en Conjuros.\n'
+              'No están en el Libro',
+              'Han entrado solo con el nombre y el nivel, sin descripción, '
+                  'como «Personalizado». Puedes completarlos en Conjuros.\n'
                   '${sin.map((c) => '• ${c.hoja.nombre}').join('\n')}',
             ),
           if (parec.isNotEmpty)
             _Nota(
               'Emparejados por parecido',
-              'La traducción de la hoja no era la de la biblioteca. '
+              'La traducción de la hoja no era la del Libro. '
                   'Compruébalos:\n'
                   '${parec.map((c) => '• ${c.hoja.nombre} → ${c.ficha!.nombre}').join('\n')}',
             ),
@@ -258,11 +258,10 @@ class _RevisionState extends State<_Revision> {
             (v) => setState(() => _conjuros = v),
             detalle: [
               if (repetidos > 0) '$repetidos ya los tiene y se saltan.',
-              if (widget.partida.biblioteca.isEmpty)
-                'La biblioteca está vacía: entrarán solo con el nombre '
-                    '(cárgala en Ajustes → Datos).'
+              if (widget.partida.conjurosOficiales.isEmpty)
+                'Entrarán solo con el nombre.'
               else ...[
-                '${nuevos.length - sinBiblio} con su ficha de la biblioteca'
+                '${nuevos.length - sinBiblio} con su ficha del Libro'
                     '${porParecido > 0 ? ' ($porParecido por parecido)' : ''}.',
                 if (sinBiblio > 0) '$sinBiblio solo con el nombre.',
               ],

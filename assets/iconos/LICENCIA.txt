@@ -16,3 +16,9 @@ lib/iconos_datos.dart, que es lo que usa la app.
   lorc-winged-sword, lorc-battle-axe, lorc-high-shot, lorc-sprout, lorc-meditation,
   lorc-fire-silhouette, lorc-evil-book, lorc-cowled, lorc-crowned-skull: Lorc
 - delapouite-quiver, delapouite-lockpicks: Delapouite
+
+Iconos del Libro y de la mochila (2026-12-10), de game-icons.net:
+- lorc-*: Lorc, https://lorcblog.blogspot.com
+- delapouite-*: Delapouite, https://delapouite.com
+- carl-olsen-crossbow: Carl Olsen, https://twitter.com/unstoppableCarl
+Qué icono lleva cada cosa: lib/iconos_compendio.dart.

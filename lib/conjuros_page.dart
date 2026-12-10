@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'adornos.dart';
-import 'biblioteca_page.dart';
 import 'cabecera.dart';
 import 'conjuro_form.dart';
 import 'datos/compendio.dart' show Perfil;
 import 'datos/modelo.dart';
 import 'datos/partida.dart';
+import 'datos/reglas.dart';
 import 'estilo.dart';
 import 'ficha_cabecera.dart' show ChispasPainter, DestelloPainter;
 import 'iconos.dart';
@@ -103,10 +103,14 @@ class ConjurosPage extends StatefulWidget {
     super.key,
     required this.partida,
     required this.engranaje,
+    this.alBuscarEnElLibro,
   });
 
   final Partida partida;
   final Widget engranaje;
+
+  /// Salta al Libro, a la pestaña de conjuros (para buscar uno y dárselo).
+  final VoidCallback? alBuscarEnElLibro;
 
   @override
   State<ConjurosPage> createState() => _ConjurosPageState();
@@ -270,53 +274,127 @@ class _ConjurosPageState extends State<ConjurosPage>
     },
   );
 
-  /// Lo que la ficha dice de su magia (clase lanzadora, CD, ataque…), tal
-  /// cual está escrito.
+  /// La magia de su ficha, arriba: las cuatro casillas de la hoja oficial
+  /// (clase lanzadora, aptitud, CD y ataque, estos dos calculados si no se
+  /// han escrito) y lo demás que haya apuntado en «Conjuros». Tocar una la
+  /// cambia. Vivía también en Combate; el usuario la quiso solo aquí.
   List<Widget> _magia(Estilo e, Personaje p) {
+    const fijos = [
+      ('Clase lanzadora', 'Clase'),
+      ('Aptitud mágica', 'Aptitud'),
+      ('CD de salvación de conjuros', 'CD'),
+      ('Bonificador de ataque de conjuro', 'Ataque'),
+    ];
     final datos = partida
         .fichaDe(p.nombre)
-        .where((f) => f.bloque == 'Conjuros' && f.valor.isNotEmpty)
+        .where((f) => f.bloque == 'Conjuros')
         .toList();
-    if (datos.isEmpty) return const [];
-    String corto(String campo) => switch (campo) {
-      'CD de salvación de conjuros' => 'CD',
-      'Bonificador de ataque de conjuro' => 'Ataque',
-      'Aptitud mágica' => 'Aptitud',
-      'Clase lanzadora' => 'Clase',
-      _ => campo,
-    };
+    // Quien no lanza conjuros no necesita las casillas vacías.
+    if (datos.every((f) => f.valor.isEmpty) &&
+        partida.conjurosDe(p.nombre).isEmpty &&
+        partida.ranurasDe(p.nombre).isEmpty) {
+      return const [];
+    }
+    final reglas = Reglas(partida, p.nombre);
+    String escrito(String campo) =>
+        partida.lineaFicha(p.nombre, campo, bloque: 'Conjuros')?.valor ?? '';
+    String visto(String campo) {
+      final w = escrito(campo);
+      if (w.isNotEmpty) return w;
+      final cuenta = reglas.cuentaDe(campo);
+      if (cuenta == null) return '';
+      return campo.startsWith('CD') ? '$cuenta' : conSigno(cuenta);
+    }
+
+    final otros = datos
+        .where((f) => f.valor.isNotEmpty && !fijos.any((x) => x.$1 == f.campo))
+        .toList();
+    Widget chapa(String campo, String rotulo, String valor) => Semantics(
+      button: true,
+      label: '$campo: ${valor.isEmpty ? 'sin apuntar' : valor}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _editarMagia(p, campo, escrito(campo)),
+        child: Placa(
+          e,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ExcludeSemantics(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '$rotulo  ',
+                    style: e.titulo(11, c: e.suave),
+                  ),
+                  if (valor.isEmpty)
+                    TextSpan(text: '—', style: e.titulo(14))
+                  else
+                    ..._valorConExtras(e, campo, valor),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return [
       Wrap(
         spacing: 6,
         runSpacing: 6,
         children: [
-          for (final f in datos)
-            Placa(
-              e,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${corto(f.campo)}  ',
-                      style: e.titulo(11, c: e.suave),
-                    ),
-                    ..._valorConExtras(e, f.campo, f.valor),
-                  ],
-                ),
-              ),
-            ),
+          for (final (campo, rotulo) in fijos)
+            chapa(campo, rotulo, visto(campo)),
+          for (final f in otros) chapa(f.campo, f.campo, f.valor),
         ],
       ),
       const SizedBox(height: 10),
     ];
   }
 
+  /// Cambiar una casilla de magia de su ficha. En blanco, la CD y el
+  /// ataque vuelven a salir calculados.
+  Future<void> _editarMagia(Personaje p, String campo, String antes) async {
+    final c = TextEditingController(text: antes);
+    final cuenta = Reglas(partida, p.nombre).cuentaDe(campo);
+    await hoja<void>(
+      context,
+      titulo: campo,
+      builder: (context) {
+        final e = Tema.of(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Campo(campo, c, foco: true),
+            if (cuenta != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Déjalo en blanco y sale la cuenta '
+                '(${campo.startsWith('CD') ? '$cuenta' : conSigno(cuenta)}). '
+                'Lo que añadas detrás («+1 laúd») se enseña aparte.',
+                style: e.texto(14.5, c: e.suave, fs: FontStyle.italic),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Boton(
+              'Guardar',
+              on: true,
+              alTocar: () {
+                partida.ponerDato(p.nombre, 'Conjuros', campo, c.text.trim());
+                Navigator.of(context).pop();
+              },
+            ),
+          ],
+        );
+      },
+    );
+    c.dispose();
+  }
+
   /// La CD y el ataque como «15 (+1 laúd)»: la suma grande y el extra
   /// aparte. Lo demás, tal cual.
   List<TextSpan> _valorConExtras(Estilo e, String campo, String valor) {
     final n = campo.startsWith('CD') || campo.startsWith('Bonificador')
-        ? numeroConExtras(valor.replaceFirst('+', ''))
+        ? numeroConExtras(valor.replaceFirst(RegExp(r'^\s*\+'), ''))
         : null;
     if (n == null || n.extra.isEmpty) {
       return [TextSpan(text: valor, style: e.titulo(14))];
@@ -503,8 +581,8 @@ class _ConjurosPageState extends State<ConjurosPage>
           dibujo: 'lorc-fairy-wand',
           titulo: 'Aún no tiene conjuros',
           texto:
-              'Se apuntan a mano, o se sacan del Libro (el compendio '
-              'oficial) o de la biblioteca.',
+              'Se buscan en el Libro (los oficiales) o se apuntan a mano '
+              'los que no estén.',
           boton: 'Añadir conjuro',
           alTocar: () => _anadir(p),
         ),
@@ -517,7 +595,7 @@ class _ConjurosPageState extends State<ConjurosPage>
           child: Text(
             ninguno
                 ? 'No tiene conjuros apuntados. Con el botón de abajo se '
-                      'añade uno a mano o se saca de la biblioteca.'
+                      'busca uno en el Libro o se apunta a mano.'
                 : _soloPreparados
                 ? 'No tiene ninguno preparado.'
                 : 'Ninguno con ese texto.',
@@ -558,6 +636,7 @@ class _ConjurosPageState extends State<ConjurosPage>
             TarjetaConjuro(
               c,
               abierto: _abierto == c.id,
+              personalizado: partida.esPersonalizado(c),
               destello: _lanzado == c.id ? _efecto : null,
               alTocar: () =>
                   setState(() => _abierto = _abierto == c.id ? null : c.id),
@@ -660,8 +739,11 @@ class _ConjurosPageState extends State<ConjurosPage>
   Future<void> _borrar(Conjuro c) async {
     if (await confirmar(
       context,
-      'Se quita «${c.nombre}» de sus conjuros. Si está en la biblioteca, '
-      'allí sigue.',
+      partida.esPersonalizado(c)
+          ? 'Se quita «${c.nombre}» de sus conjuros. Es personalizado (no '
+                'está en el Libro): para recuperarlo habría que apuntarlo otra '
+                'vez a mano.'
+          : 'Se quita «${c.nombre}» de sus conjuros. En el Libro sigue.',
       si: 'Quitar',
     )) {
       partida.borrarConjuro(c);
@@ -669,46 +751,51 @@ class _ConjurosPageState extends State<ConjurosPage>
   }
 
   Future<void> _anadir(Personaje p) async {
-    final deBiblioteca = await hoja<bool>(
+    final delLibro = await hoja<bool>(
       context,
       titulo: 'Conjuro para ${p.nombre}',
       builder: (context) {
         final e = Tema.of(context);
-        final hay = partida.biblioteca.length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Boton(
-              hay > 0 ? 'De la biblioteca ($hay)' : 'De la biblioteca',
-              icono: Icons.local_library_outlined,
-              on: hay > 0,
-              alTocar: hay > 0 ? () => Navigator.of(context).pop(true) : null,
-            ),
-            if (hay == 0) ...[
+            if (widget.alBuscarEnElLibro != null) ...[
+              Boton(
+                'Buscar en el Libro',
+                icono: Icons.menu_book_outlined,
+                on: true,
+                alTocar: () => Navigator.of(context).pop(true),
+              ),
               const SizedBox(height: 6),
               Text(
-                'La biblioteca está vacía: se llena al importar el Excel de '
-                'la hoja de Google (Ajustes → Importar una partida).',
+                'Los ${partida.conjurosOficiales.length} oficiales del SRD, '
+                'con su ficha entera.',
                 style: e.texto(15, c: e.suave, fs: FontStyle.italic),
               ),
+              const SizedBox(height: 10),
             ],
-            const SizedBox(height: 8),
             Boton(
               'Escribirlo a mano',
               icono: Icons.edit_outlined,
-              on: hay == 0,
               alTocar: () => Navigator.of(context).pop(false),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Para los que no estén en el Libro: saldrán como «Personalizado».',
+              style: e.texto(15, c: e.suave, fs: FontStyle.italic),
             ),
           ],
         );
       },
     );
-    if (deBiblioteca == null || !mounted) return;
+    if (delLibro == null || !mounted) return;
+    if (delLibro) {
+      widget.alBuscarEnElLibro?.call();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => deBiblioteca
-            ? BibliotecaPage(partida: partida, personaje: p.nombre)
-            : ConjuroForm(partida: partida, personaje: p.nombre),
+        builder: (_) => ConjuroForm(partida: partida, personaje: p.nombre),
       ),
     );
   }
@@ -725,7 +812,11 @@ class TarjetaConjuro extends StatelessWidget {
     this.esquina,
     this.botones = const [],
     this.destello,
+    this.personalizado = false,
   });
+
+  /// No está en el Libro: lo apuntó él a mano o es de otro libro.
+  final bool personalizado;
 
   /// Si se da, el emblema suelta un destello mientras corre (de 0 a 1).
   final Animation<double>? destello;
@@ -795,6 +886,7 @@ class TarjetaConjuro extends StatelessWidget {
                             if (c.concentracion)
                               const Chapa('Concentración', fuerte: true),
                             if (c.ritual) const Chapa('Ritual', fuerte: true),
+                            if (personalizado) const Chapa('Personalizado'),
                             if (tirada.isNotEmpty && !abierto) Chapa(tirada),
                           ],
                         ),

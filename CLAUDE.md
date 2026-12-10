@@ -15,7 +15,9 @@ Google Sheets), que sigue viva en su repositorio.
   reales de la partida. `AppInventarioRol.xlsx` (la hoja de Google bajada, que dejó el usuario
   para probar), `datos-reales/` y `docs/maquetas/` (capturas con sus datos) están en
   `.gitignore`. Los datos de ejemplo salen de `inventario-app/local/ejemplo.js` de la app web.
-- La biblioteca de conjuros (cuando se traiga) es OGL 1.0a + CC-BY-4.0: hay que incluir el
+  **Excepción** (2026-12-10, lo autorizó el usuario): las capturas del README
+  (`docs/capturas/`) salen con su personaje; «son datos de un juego, no tengo problemas».
+- La biblioteca de conjuros de la web era OGL 1.0a + CC-BY-4.0: si algún día se trae, incluir el
   **texto de la licencia OGL** en el repositorio y en la pantalla «Acerca de». Ver
   `datos/FUENTES.md` en la app web.
 - Las reglas de comportamiento de la app web (su `CLAUDE.md`, `docs/DECISIONES.md`) valen aquí
@@ -57,7 +59,6 @@ Google Sheets), que sigue viva en su repositorio.
 | `lib/personajes.dart` | Cambiar de personaje, crearlo, editarlo, archivarlo |
 | `lib/cabecera.dart` | Lo común de las secciones por personaje: `CabeceraPersonaje`, `SinPersonajes`, `Chapa`, `Pestana`, `BotonAnadir` |
 | `lib/conjuros_page.dart`, `lib/conjuro_form.dart` | Conjuros: espacios de conjuro (rombos), lista por nivel, lanzar, preparar; y el formulario |
-| `lib/biblioteca_page.dart` | La biblioteca de conjuros: buscar, filtrar por nivel y clase, y dárselo al personaje (lo copia) |
 | `lib/notas_page.dart` | Notas del personaje y del grupo, y su formulario |
 | `lib/ficha_page.dart`, `lib/ficha_adornos.dart` | La ficha en cuatro pestañas (Combate, Atributos, Perfil, Rasgos) y sus adornos dibujados: cinta, escudo, corazón, calavera, medallón |
 | `lib/datos/ejemplo.dart` | Conjuros, espacios, notas y ficha de ejemplo. GENERADO desde el `ejemplo.js` de la app web |
@@ -201,11 +202,14 @@ visto ni opinado**): Conjuros, Ficha y Notas funcionan de verdad. 110 tests. Ins
 Pixel (build 9), donde se ve con su partida real.
 - `Partida` tiene ya listas con clase para `conjuros`, `ranuras`, `notas` y `ficha`; en
   `otras` solo queda lo que la app no maneja (FOTOS).
-- **La biblioteca de conjuros NO va en la app ni en el repositorio** (42 de los 361 no son de
-  uso libre): sale de la pestaña `CATALOGO` del Excel del usuario al importar, y se guarda
-  aparte (`biblioteca.json`; `Partida.biblioteca`). Las copias de la app no la llevan e
-  importar una copia no la vacía. En Ajustes → Datos hay «Cargar la biblioteca», que no toca
-  la partida. **En el móvil del usuario está vacía hasta que él pulse ese botón** con su Excel.
+- **La biblioteca de conjuros ya no existe** (2026-12-10, la quitó el usuario: «los conjuros
+  los meteré yo a mano si no están en el libro»). Se buscan en el Libro («Buscar en el Libro»
+  en Conjuros salta a su pestaña) o se apuntan a mano. `Partida.conjurosOficiales` son los
+  del Libro (los pone `main.dart`); con ellos se completa la importación del PDF y se marca
+  «Personalizado» lo que no está en el Libro (`esPersonalizado`). El `CATALOGO` del Excel se
+  ignora y el `biblioteca.json` viejo se queda en el móvil sin usar. Los conjuros de los
+  personajes son copias: no se perdió ninguno (comprobado con su partida: 17 → 17). Lo
+  especial (de otros libros) irá más adelante en su hoja de Drive, y saldrá en el Libro.
 - Espacios de conjuro: se guardan los GASTADOS; lanzar gasta el primero libre de su nivel o
   más; un ritual pregunta si se lanza sin gastar; descanso largo = todos a cero.
 - Ficha: **no calcula nada**. Lo único que toca son los contadores (`sumarContador`,
@@ -377,11 +381,16 @@ claros y seis oscuros. Cada tema de clase lleva:
   placa octogonal, garras, esquinas redondas, caja sencilla, escudo, esquinas cortadas) y
   `_esquinas` sus adornos (flejes con clavos, rizos, ojos y runas, sol y cruces, ramitas,
   brújula, remaches, llamitas, estrellas, pincelada y sello rojo, cruces patadas, dagas).
+  **Regla de los adornos** (el usuario vio que pisaban el texto): caben en ~12 px pegados a la
+  esquina o van en la parte recortada de la caja (rizos del bardo en las esquinas curvas, ojos
+  del brujo en las muescas); `Marco` da 4/3 px más de margen en los temas de clase.
 - El **separador** lleva su emblema y la **barra** una cenefa con él.
 En Ajustes: «Como el móvil», «Según el personaje» (`segunPersonaje`: el de la clase del
 personaje elegido; `main.dart` escucha también la partida) y los 14 en MINIATURA, dos por fila
 (`lib/tema_miniatura.dart`: una pantallita con fondo, cabecera, chapas, tarjetas y barra del
-tema; lo pidió el usuario para ver cómo queda antes de elegir). `?e=k1…k12` en el navegador. Capturas en `docs/maquetas/temas/`.
+tema; lo pidió el usuario para ver cómo queda antes de elegir).
+**Plegado** (lo pidió: Ajustes se hacía muy largo): en Ajustes solo sale una fila con la
+miniatura del tema actual; al tocarla sube una `hoja()` con todo, y elegir la cierra. `?e=k1…k12` en el navegador. Capturas en `docs/maquetas/temas/`.
 
 **Mejoras de diseño** (2026-12-10, las siete que propuso Claude, aprobadas): el «+» se esconde
 al bajar (`EscondeAlBajar` en Inicio, `BotonAnadir` lo pregunta); CA y CD como suma grande +
@@ -406,6 +415,11 @@ OBJETOS_MAGICOS del Excel y del JSON de la app, que ahora monta `6_a_app.py`). Q
 se puede quitar cualquiera) les pone nombre, texto y sintonización oficiales y deja lo que
 tenían escrito debajo (`Partida.enlazarObjetos`). Lo que no es del SRD (los guantes de ladrón,
 del DMG) se queda como está. 196 tests.
+
+**El Libro es solo SRD 5.1** (reglas de 2014; decidido con el usuario, no mezclar el 5.2 de
+2024). No hay botón de «actualizar de la página oficial»: el PDF no cambia y las mejoras llegan
+con las versiones de la app; lo propio irá en su hoja de Drive (botón «Actualizar desde mi
+hoja» cuando se monte).
 
 Siguiente: lo que diga el usuario del Compendio; que la app lea además su hoja de Drive (otra
 «Fuente»); luego el micrófono. Pendientes menores: teñir la barra de navegación de Android, citar el dibujo

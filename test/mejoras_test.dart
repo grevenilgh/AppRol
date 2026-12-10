@@ -160,7 +160,7 @@ void main() {
       await tester.pump();
       double nivel() => tester
           .widgetList<Corazon>(find.byType(Corazon))
-          .firstWhere((c) => c.size == 84)
+          .firstWhere((c) => c.size == 74)
           .nivel;
       // Sin puntos actuales apuntados, entero.
       expect(nivel(), 1);

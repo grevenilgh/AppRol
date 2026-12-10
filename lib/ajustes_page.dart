@@ -86,38 +86,9 @@ class _AjustesPageState extends State<AjustesPage> {
                   const SizedBox(height: 18),
                   Text('Tema', style: e.titulo(15, c: e.suave)),
                   const SizedBox(height: 8),
-                  _eleccion(
-                    e,
-                    'Como el móvil',
-                    'Pergamino de día, Grimorio de noche',
-                    a.temaFijo == null,
-                    () => a.temaFijo = null,
-                  ),
-                  _eleccion(
-                    e,
-                    'Según el personaje',
-                    'El tema de su clase: cambia al cambiar de personaje',
-                    a.temaFijo == segunPersonaje,
-                    () => a.temaFijo = segunPersonaje,
-                  ),
-                  const SizedBox(height: 4),
-                  // Los temas en miniatura, de dos en dos.
-                  for (var i = 0; i < temas.length; i += 2)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: _miniatura(e, temas[i], a)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: i + 1 < temas.length
-                                ? _miniatura(e, temas[i + 1], a)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    ),
+                  // Plegado: el tema de ahora, y al tocar sube la hoja con
+                  // todos (con 14 temas, Ajustes se hacía larguísimo).
+                  _temaPlegado(e, a),
                   const SizedBox(height: 18),
                   Text('Pantalla', style: e.titulo(15, c: e.suave)),
                   const SizedBox(height: 8),
@@ -190,27 +161,6 @@ class _AjustesPageState extends State<AjustesPage> {
                             fs: FontStyle.italic,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Boton(
-                          'Cargar la biblioteca',
-                          icono: Icons.local_library_outlined,
-                          alTocar: _importarBiblioteca,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          widget.partida.biblioteca.isEmpty
-                              ? 'La biblioteca está vacía. Sale del mismo '
-                                    'Excel (pestaña CATALOGO) y no toca la '
-                                    'partida.'
-                              : 'Hay ${widget.partida.biblioteca.length} conjuros en '
-                                    'la biblioteca. Cargarla de nuevo no toca '
-                                    'la partida.',
-                          style: e.texto(
-                            14.5,
-                            c: e.suave,
-                            fs: FontStyle.italic,
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -250,7 +200,7 @@ class _AjustesPageState extends State<AjustesPage> {
                         const SizedBox(height: 14),
                         // La licencia de los iconos pide nombrar a sus autores.
                         Text(
-                          'Iconos del menú: Lorc y Delapouite, de '
+                          'Iconos: Lorc, Delapouite y Carl Olsen, de '
                           'game-icons.net (licencia CC BY 3.0). Letras: '
                           'Cinzel, Cinzel Decorative, EB Garamond y '
                           'Cormorant Garamond (licencia OFL).',
@@ -304,32 +254,6 @@ class _AjustesPageState extends State<AjustesPage> {
     partida.importar(nueva);
     await partida.guardarYa();
     if (mounted) aviso(context, 'Partida importada.');
-  }
-
-  /// Trae solo la biblioteca de conjuros del Excel: la partida no se toca.
-  Future<void> _importarBiblioteca() async {
-    final int cuantos;
-    try {
-      final fichero = await FilePicker.pickFile();
-      if (fichero == null) return;
-      cuantos = widget.partida.importarBiblioteca(
-        leerPartida(await fichero.readAsBytes()),
-      );
-    } on FicheroNoValido catch (error) {
-      if (mounted) aviso(context, error.motivo);
-      return;
-    } catch (_) {
-      if (mounted) aviso(context, 'No se ha podido abrir el fichero.');
-      return;
-    }
-    if (!mounted) return;
-    setState(() {});
-    aviso(
-      context,
-      cuantos == 0
-          ? 'Ese fichero no trae la biblioteca (pestaña CATALOGO).'
-          : 'Biblioteca cargada: $cuantos conjuros.',
-    );
   }
 
   // --- Copia en Google Drive ------------------------------------------------
@@ -502,9 +426,115 @@ class _AjustesPageState extends State<AjustesPage> {
     }
   }
 
+  /// El tema, plegado: una fila con la miniatura del que se ve ahora y lo
+  /// elegido. Al tocarla sube una hoja con todas las opciones.
+  Widget _temaPlegado(Estilo e, Ajustes a) {
+    final fijo = a.temaFijo;
+    final elegido = temas.where((t) => t.id == fijo).firstOrNull;
+    final (titulo, detalle) = switch (fijo) {
+      null => ('Como el móvil', 'Ahora: ${e.nombre}'),
+      segunPersonaje => ('Según el personaje', 'Ahora: ${e.nombre}'),
+      _ => (elegido?.nombre ?? e.nombre, elegido?.descripcion ?? ''),
+    };
+    return Semantics(
+      button: true,
+      label: 'Cambiar el tema',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _elegirTema(a),
+        child: Marco(
+          e,
+          padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(5),
+                child: SizedBox(
+                  width: 58,
+                  height: 58 * 330 / 200,
+                  child: MiniaturaTema(e),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titulo, style: e.titulo(16)),
+                    if (detalle.isNotEmpty)
+                      Text(detalle, style: e.texto(14.5, c: e.suave)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Tocar para cambiarlo',
+                      style: e.texto(13.5, c: e.acento, fs: FontStyle.italic),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.expand_more, color: e.acento),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// La hoja para elegir tema: las dos opciones automáticas y los temas en
+  /// miniatura, de dos en dos. Elegir cierra la hoja.
+  Future<void> _elegirTema(Ajustes a) => hoja<void>(
+    context,
+    titulo: 'Tema',
+    builder: (context) {
+      final e = Tema.of(context);
+      void cerrar() => Navigator.of(context).pop();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _eleccion(
+            e,
+            'Como el móvil',
+            'Pergamino de día, Grimorio de noche',
+            a.temaFijo == null,
+            () {
+              a.temaFijo = null;
+              cerrar();
+            },
+          ),
+          _eleccion(
+            e,
+            'Según el personaje',
+            'El tema de su clase: cambia al cambiar de personaje',
+            a.temaFijo == segunPersonaje,
+            () {
+              a.temaFijo = segunPersonaje;
+              cerrar();
+            },
+          ),
+          const SizedBox(height: 6),
+          for (var i = 0; i < temas.length; i += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _miniatura(e, temas[i], a, despues: cerrar)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: i + 1 < temas.length
+                        ? _miniatura(e, temas[i + 1], a, despues: cerrar)
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
   /// Un tema en miniatura (cómo queda la app con él), su nombre y su
   /// descripción. El elegido lleva un marco del color de acento y una marca.
-  Widget _miniatura(Estilo e, Estilo t, Ajustes a) {
+  Widget _miniatura(Estilo e, Estilo t, Ajustes a, {VoidCallback? despues}) {
     final on = a.temaFijo == t.id;
     return Semantics(
       button: true,
@@ -512,7 +542,10 @@ class _AjustesPageState extends State<AjustesPage> {
       label: 'Tema ${t.nombre}',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => a.temaFijo = t.id,
+        onTap: () {
+          a.temaFijo = t.id;
+          despues?.call();
+        },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

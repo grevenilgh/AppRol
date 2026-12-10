@@ -77,12 +77,17 @@ class Inicio extends StatefulWidget {
 class _InicioState extends State<Inicio> {
   late int _actual = widget.seccion.clamp(0, secciones.length - 1);
 
+  /// Sube cuando Conjuros pide «Buscar en el Libro»: el Libro se abre en su
+  /// pestaña de conjuros.
+  final _libroConjuros = ValueNotifier<int>(0);
+
   /// La tirada que pide la ficha, para que Dados la lance.
   final _pedido = ValueNotifier<Formula?>(null);
 
   @override
   void dispose() {
     _pedido.dispose();
+    _libroConjuros.dispose();
     super.dispose();
   }
 
@@ -137,7 +142,14 @@ class _InicioState extends State<Inicio> {
                       engranaje: engranaje,
                       alTirar: _tirar,
                     ),
-                    ConjurosPage(partida: widget.partida, engranaje: engranaje),
+                    ConjurosPage(
+                      partida: widget.partida,
+                      engranaje: engranaje,
+                      alBuscarEnElLibro: () {
+                        _libroConjuros.value++;
+                        setState(() => _actual = 4);
+                      },
+                    ),
                     FichaPage(
                       partida: widget.partida,
                       engranaje: engranaje,
@@ -150,6 +162,7 @@ class _InicioState extends State<Inicio> {
                       compendio: widget.compendio ?? Compendio.vacio,
                       engranaje: engranaje,
                       alTirar: _tirar,
+                      abrirConjuros: _libroConjuros,
                     ),
                     DadosPage(
                       engranaje: engranaje,

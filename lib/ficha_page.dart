@@ -7,10 +7,10 @@ import 'datos/modelo.dart';
 import 'datos/partida.dart';
 import 'datos/reglas.dart';
 import 'estilo.dart';
+import 'iconos.dart';
 import 'ficha_adornos.dart';
 import 'ficha_cabecera.dart';
 import 'ficha_exportar.dart';
-import 'iconos.dart';
 import 'piezas.dart';
 import 'tirar.dart';
 
@@ -46,14 +46,6 @@ const _fijosDeCombate = [
   pgTemporales,
   exitosMuerte,
   fallosMuerte,
-];
-
-/// Las casillas fijas de la magia (como en la hoja oficial).
-const _fijosDeMagia = [
-  'Clase lanzadora',
-  'Aptitud mágica',
-  'CD de salvación de conjuros',
-  'Bonificador de ataque de conjuro',
 ];
 
 /// Los bloques que ya tienen su sitio: el resto sale en «Rasgos».
@@ -174,18 +166,19 @@ class _FichaPageState extends State<FichaPage> {
               ),
             ],
           ),
-          BotonAnadir(
-            'Añadir dato',
-            alTocar: () => _editar(
-              p,
-              bloque: const [
-                'Combate',
-                'Habilidades',
-                'Identidad',
-                'Rasgos y atributos',
-              ][_pestana],
+          // En Atributos todo es fijo (se toca para cambiarlo): sin «+».
+          if (_pestana != 1)
+            BotonAnadir(
+              'Añadir dato',
+              alTocar: () => _pestana == 0
+                  ? _anadirEnCombate(p)
+                  : _editar(
+                      p,
+                      bloque: _pestana == 2
+                          ? 'Identidad'
+                          : 'Rasgos y atributos',
+                    ),
             ),
-          ),
         ],
       );
     },
@@ -193,6 +186,9 @@ class _FichaPageState extends State<FichaPage> {
 
   // --- Combate --------------------------------------------------------------
 
+  /// Combate, en una pantalla (lo pidió el usuario: «que se vea todo de
+  /// golpe»): lo de la pelea, armadura incluida. La magia (clase
+  /// lanzadora, aptitud, CD, ataque…) está arriba en Conjuros.
   List<Widget> _combate(
     Estilo e,
     Personaje p,
@@ -203,16 +199,16 @@ class _FichaPageState extends State<FichaPage> {
     final resto = bloque('Combate')
         .where((f) => !fijos.contains(norm(f.campo)))
         .toList();
+    final ataques = bloque('Ataques');
     return [
       if (filas.isEmpty) ...[
         Text(
-          'Su ficha está en blanco. Si la tienes en la hoja rellenable en '
-          'PDF, tráela con el botón del PDF de arriba. Si no, toca cualquier '
+          'Ficha en blanco: tráela del PDF (botón de arriba) o toca cualquier '
           'casilla para rellenarla.',
           textAlign: TextAlign.center,
-          style: e.texto(15.5, c: e.suave, fs: FontStyle.italic),
+          style: e.texto(14.5, c: e.suave, fs: FontStyle.italic),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
       ],
       Row(
         children: [
@@ -221,7 +217,7 @@ class _FichaPageState extends State<FichaPage> {
           Expanded(child: _puntosDeGolpe(e, p)),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       Row(
         children: [
           for (final campo in _cajasBasicas) ...[
@@ -230,53 +226,90 @@ class _FichaPageState extends State<FichaPage> {
           ],
         ],
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       Row(
         children: [
           Expanded(child: _contador(e, p, pgTemporales, 'Temporales')),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Expanded(child: _contador(e, p, inspiracion, 'Inspiración')),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       _muerte(e, p),
-      if (bloque('Ataques').isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _lista(e, p, 'Ataques', bloque('Ataques')),
+      if (ataques.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        _lineas(e, p, 'Ataques', ataques),
       ],
+      // La armadura, a la vista: importa en la pelea (lo pidió el usuario).
       if (resto.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _lista(e, p, 'Armadura y demás', resto),
+        const SizedBox(height: 6),
+        _lineas(e, p, 'Armadura y demás', resto),
       ],
-      // La magia, como en la hoja oficial: cuatro casillas fijas, con la CD
-      // y el ataque calculados. Lo demás que hubiera apuntado, debajo.
-      const SizedBox(height: 10),
-      for (final fila in const [
-        ['Clase lanzadora', 'Aptitud mágica'],
-        ['CD de salvación de conjuros', 'Bonificador de ataque de conjuro'],
-      ]) ...[
-        Row(
-          children: [
-            Expanded(child: _caja(e, p, 'Conjuros', fila[0])),
-            const SizedBox(width: 8),
-            Expanded(child: _caja(e, p, 'Conjuros', fila[1])),
-          ],
-        ),
-        const SizedBox(height: 8),
-      ],
-      if (bloque('Conjuros')
-          .where((f) => !_fijosDeMagia.contains(f.campo))
-          .isNotEmpty)
-        _lista(
-          e,
-          p,
-          'Más magia',
-          bloque('Conjuros')
-              .where((f) => !_fijosDeMagia.contains(f.campo))
-              .toList(),
-        ),
     ];
   }
+
+  /// Un botón que abre una lista de la ficha en una hoja (lo que no cabe
+  /// en la pantalla).
+  Widget _verMas(Estilo e, Personaje p, String titulo, List<DatoFicha> filas) =>
+      Boton(
+        '$titulo (${filas.length})',
+        icono: Icons.unfold_more,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        alTocar: () => hoja<void>(
+          context,
+          titulo: titulo,
+          builder: (context) => ListenableBuilder(
+            listenable: partida,
+            builder: (context, _) => _lista(
+              Tema.of(context),
+              p,
+              titulo,
+              partida
+                  .fichaDe(p.nombre)
+                  .where((f) => filas.any((x) => x.id == f.id))
+                  .toList(),
+            ),
+          ),
+        ),
+      );
+
+  /// Los ataques o la armadura, una línea fina cada uno (tocar, para
+  /// cambiarlo).
+  Widget _lineas(Estilo e, Personaje p, String titulo, List<DatoFicha> filas) =>
+      Marco(
+        e,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(titulo, style: e.titulo(12.5)),
+            for (final f in filas)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _editar(p, linea: f),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${f.campo}  ',
+                          style: e.texto(13.5, c: e.suave),
+                        ),
+                        TextSpan(
+                          text: f.valor.isEmpty ? '—' : f.valor,
+                          style: e.texto(15, w: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 
   /// «15+1 capa»: el 16 grande y «15 +1 capa» pequeño debajo.
   List<Widget> _numeroDeEscudo(Estilo e, String valor) {
@@ -294,13 +327,13 @@ class _FichaPageState extends State<FichaPage> {
       ];
     }
     return [
-      Text('${n.total}', style: e.titulo(27)),
+      Text('${n.total}', style: e.titulo(25)),
       FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           '${n.base} ${n.extra}',
           maxLines: 1,
-          style: e.texto(12, c: e.suave, fs: FontStyle.italic),
+          style: e.texto(11, c: e.suave, fs: FontStyle.italic),
         ),
       ),
     ];
@@ -316,7 +349,7 @@ class _FichaPageState extends State<FichaPage> {
         onTap: () => _editar(p, bloque: 'Combate', campo: _ca),
         child: Escudo(
           e,
-          size: 88,
+          size: 84,
           child: ExcludeSemantics(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -361,7 +394,7 @@ class _FichaPageState extends State<FichaPage> {
                 child: ExcludeSemantics(
                   child: CorazonVivo(
                     e,
-                    size: 84,
+                    size: 74,
                     texto: visto.isEmpty ? '—' : visto,
                     valor: visto.isEmpty ? null : Partida.numeroDe(visto),
                     nivel: _vida(max, visto),
@@ -494,7 +527,13 @@ class _FichaPageState extends State<FichaPage> {
   }
 
   /// Una casilla: el valor grande y debajo cómo se llama.
-  Widget _caja(Estilo e, Personaje p, String bloque, String campo) {
+  Widget _caja(
+    Estilo e,
+    Personaje p,
+    String bloque,
+    String campo, {
+    String? rotulo,
+  }) {
     final escrito =
         partida.lineaFicha(p.nombre, campo, bloque: bloque)?.valor ?? '';
     // Las casillas con cuenta (iniciativa, competencia, percepción pasiva):
@@ -519,10 +558,10 @@ class _FichaPageState extends State<FichaPage> {
         onTap: () => _editar(p, bloque: bloque, campo: campo),
         child: Placa(
           e,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: ExcludeSemantics(
             child: SizedBox(
-              height: 44,
+              height: 40,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -538,7 +577,9 @@ class _FichaPageState extends State<FichaPage> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      noCuadra ? 'La cuenta da $textoCuenta' : campo,
+                      noCuadra
+                          ? 'La cuenta da $textoCuenta'
+                          : (rotulo ?? campo),
                       maxLines: 1,
                       style: e.titulo(9.5, c: noCuadra ? e.acento : e.suave),
                     ),
@@ -622,8 +663,7 @@ class _FichaPageState extends State<FichaPage> {
       final n = partida.contador(p.nombre, campo).clamp(0, 3);
       return Column(
         children: [
-          Text(rotulo, style: e.titulo(11.5, c: e.suave)),
-          const SizedBox(height: 4),
+          Text(rotulo, style: e.titulo(9.5, c: e.suave)),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -640,10 +680,10 @@ class _FichaPageState extends State<FichaPage> {
                       n == i ? i - 1 : i,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(3),
+                      padding: const EdgeInsets.all(2.5),
                       child: exito
-                          ? Corazon(e, size: 28, lleno: i <= n)
-                          : Calavera(e, size: 28, llena: i <= n),
+                          ? Corazon(e, size: 23, lleno: i <= n)
+                          : Calavera(e, size: 23, llena: i <= n),
                     ),
                   ),
                 ),
@@ -653,24 +693,26 @@ class _FichaPageState extends State<FichaPage> {
       );
     }
 
+    // En una línea: el rótulo, los tres corazones y las tres calaveras.
     return Marco(
       e,
-      padding: const EdgeInsets.fromLTRB(10, 11, 10, 10),
-      child: Column(
+      padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+      child: Row(
         children: [
-          Text('Salvaciones contra muerte', style: e.titulo(13)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: lado(exitosMuerte, 'Éxitos', true)),
-              Container(
-                width: 1,
-                height: 46,
-                color: e.borde.withValues(alpha: 0.5),
-              ),
-              Expanded(child: lado(fallosMuerte, 'Fallos', false)),
-            ],
+          Expanded(
+            child: Text(
+              'Salvaciones\ncontra muerte',
+              style: e.titulo(11.5, c: e.suave),
+            ),
           ),
+          lado(exitosMuerte, 'Éxitos', true),
+          Container(
+            width: 1,
+            height: 34,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: e.borde.withValues(alpha: 0.5),
+          ),
+          lado(fallosMuerte, 'Fallos', false),
         ],
       ),
     );
@@ -703,6 +745,7 @@ class _FichaPageState extends State<FichaPage> {
       final (grande, chico) = mod == null
           ? partirAtributo(valor)
           : (conSigno(mod), '$puntos');
+      // Los seis en una fila: el medallón se encoge al hueco.
       return Expanded(
         child: Semantics(
           button: true,
@@ -711,11 +754,14 @@ class _FichaPageState extends State<FichaPage> {
             behavior: HitTestBehavior.opaque,
             onTap: () => _editar(p, bloque: 'Atributos', campo: campo),
             child: ExcludeSemantics(
-              child: Medallon(
-                e,
-                rotulo: campo.toUpperCase(),
-                grande: grande,
-                chico: chico,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Medallon(
+                  e,
+                  rotulo: _abreviatura(campo),
+                  grande: grande,
+                  chico: chico,
+                ),
               ),
             ),
           ),
@@ -723,189 +769,181 @@ class _FichaPageState extends State<FichaPage> {
       );
     }
 
+    // En una pantalla (lo pidió el usuario): los seis medallones en una
+    // fila y salvaciones y habilidades en dos columnas. Tocar una la
+    // cambia; su dado la tira.
     return [
-      Row(children: [for (final a in _atributos.take(3)) medallon(a)]),
-      const SizedBox(height: 10),
-      Row(children: [for (final a in _atributos.skip(3)) medallon(a)]),
-      const SizedBox(height: 12),
+      Row(children: [for (final a in _atributos) medallon(a)]),
+      const SizedBox(height: 6),
       Row(
         children: [
-          for (final campo in _cajasAtributos) ...[
-            if (campo != _cajasAtributos.first) const SizedBox(width: 8),
-            Expanded(child: _caja(e, p, 'Combate', campo)),
+          for (final (campo, rotulo) in const [
+            ('Bonificador por competencia', 'Competencia'),
+            ('Percepción pasiva', 'Percepción pasiva'),
+          ]) ...[
+            if (rotulo != 'Competencia') const SizedBox(width: 6),
+            Expanded(child: _caja(e, p, 'Combate', campo, rotulo: rotulo)),
           ],
         ],
       ),
-      if (otros.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _lista(e, p, 'Más atributos', otros),
-      ],
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       _tiradas(e, p, 'Tiradas de salvación', [
         for (final (c, _) in caracteristicas) reglas.salvacion(c),
       ]),
-      const SizedBox(height: 10),
+      const SizedBox(height: 6),
       _tiradas(e, p, 'Habilidades', [
         for (final (h, _) in habilidadesDeLaHoja) reglas.habilidad(h),
       ]),
-      if (sueltas.isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _lista(e, p, 'Otras habilidades', sueltas),
+      if (sueltas.isNotEmpty || otros.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            if (otros.isNotEmpty)
+              Expanded(child: _verMas(e, p, 'Más atributos', otros)),
+            if (otros.isNotEmpty && sueltas.isNotEmpty)
+              const SizedBox(width: 6),
+            if (sueltas.isNotEmpty)
+              Expanded(child: _verMas(e, p, 'Otras habilidades', sueltas)),
+          ],
+        ),
       ],
-      const SizedBox(height: 8),
+      const SizedBox(height: 5),
       Text(
         reglas.competencia == null
-            ? 'Pon el nivel en «Clase y nivel» (Perfil) para que las '
-                  'cuentas sumen la competencia.'
-            : 'Las cuentas: modificador de la característica + competencia '
-                  '(${conSigno(reglas.competencia!)}) si está marcada, el doble '
-                  'con pericia. Lo rojo se suma aparte al tirar.',
+            ? 'Pon el nivel en «Clase y nivel» (Perfil) para sumar la '
+                  'competencia. Toca para cambiar; el dado tira.'
+            : 'Toca para cambiar; el dado tira. En rojo, lo que se suma '
+                  'aparte.',
         textAlign: TextAlign.center,
-        style: e.texto(14, c: e.suave, fs: FontStyle.italic),
+        style: e.texto(13, c: e.suave, fs: FontStyle.italic),
       ),
     ];
   }
 
-  Widget _tiradas(Estilo e, Personaje p, String titulo, List<Tirada> filas) =>
-      Marco(
-        e,
-        padding: const EdgeInsets.fromLTRB(13, 12, 13, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(titulo, style: e.titulo(13.5)),
-            const SizedBox(height: 6),
-            for (final t in filas)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _editarTirada(p, titulo, t),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: e.borde.withValues(alpha: 0.28)),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      ..._tirada(e, t),
-                      if (widget.alTirar != null)
-                        Semantics(
-                          button: true,
-                          label: 'Tirar ${t.nombre}',
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _tirarDado(t),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(9, 2, 0, 2),
-                              child: IconoRol(
-                                'delapouite-rolling-dices',
-                                color: e.acento,
-                                size: 24,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+  /// Salvaciones o habilidades en dos columnas (la mitad en cada una, de
+  /// arriba abajo, en el orden de la hoja).
+  Widget _tiradas(Estilo e, Personaje p, String titulo, List<Tirada> filas) {
+    final mitad = (filas.length + 1) ~/ 2;
+    Widget celda(Tirada? t) =>
+        t == null ? const SizedBox.shrink() : _tiradaCompacta(e, p, titulo, t);
+    return Marco(
+      e,
+      padding: const EdgeInsets.fromLTRB(11, 7, 11, 5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(titulo, style: e.titulo(12.5)),
+          const SizedBox(height: 2),
+          for (var i = 0; i < mitad; i++)
+            Row(
+              children: [
+                Expanded(child: celda(filas[i])),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: celda(
+                    i + mitad < filas.length ? filas[i + mitad] : null,
                   ),
                 ),
-              ),
-          ],
-        ),
-      );
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 
-  /// Una salvación o una habilidad, como en la hoja de papel: la casilla
-  /// de competencia (con pericia, doble), el modificador de la cuenta
-  /// (grande), el nombre y, aparte y de otro color, lo anotado a mano
-  /// («+1 capa»). Si lo apuntado no cuadra con la cuenta, se avisa.
-  List<Widget> _tirada(Estilo e, Tirada t) {
-    final atributo = RegExp(r'\s*\(([^()]*)\)\s*$').firstMatch(t.nombre);
-    final corto = caracteristicas
-        .where((c) => c.$1 == t.caracteristica)
-        .firstOrNull
-        ?.$2;
+  /// Una salvación o una habilidad en una línea fina: la casilla de
+  /// competencia, el número, el nombre y, en rojo, lo que suman los extras.
+  /// Tocarla la cambia; el dado de al lado la tira.
+  Widget _tiradaCompacta(Estilo e, Personaje p, String titulo, Tirada t) {
     final v = t.valor;
-    return [
-      // La casilla: marcada si es competente; con pericia, con un aro.
-      Container(
-        width: 15,
-        height: 15,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: t.pericia ? e.acento : e.tinta,
-            width: t.pericia ? 2.2 : 1.4,
+    final extra = sumaDeExtras(t.extra);
+    // Tocar la fila la cambia; el dado de la derecha la tira (como antes).
+    final fila = Semantics(
+      button: true,
+      label: 'Cambiar ${t.nombre}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _editarTirada(p, titulo, t),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 3.5),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: e.borde.withValues(alpha: 0.25)),
+            ),
           ),
-          borderRadius: BorderRadius.circular(2),
-        ),
-        padding: const EdgeInsets.all(2.6),
-        child: t.competente
-            ? ColoredBox(color: t.pericia ? e.acento : e.tinta)
-            : null,
-      ),
-      const SizedBox(width: 8),
-      Container(
-        width: 40,
-        padding: const EdgeInsets.only(bottom: 1),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: e.tinta, width: 1.3)),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            v == null ? '—' : conSigno(v),
-            maxLines: 1,
-            style: e.titulo(19, w: FontWeight.w900),
+          child: ExcludeSemantics(
+            child: Row(
+              children: [
+                Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: t.pericia ? e.acento : e.tinta,
+                      width: t.pericia ? 1.8 : 1.1,
+                    ),
+                    borderRadius: BorderRadius.circular(1.5),
+                  ),
+                  padding: const EdgeInsets.all(2),
+                  child: t.competente
+                      ? ColoredBox(color: t.pericia ? e.acento : e.tinta)
+                      : null,
+                ),
+                const SizedBox(width: 5),
+                SizedBox(
+                  width: 27,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      v == null ? '—' : conSigno(v),
+                      maxLines: 1,
+                      style: e.titulo(14.5, w: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Expanded(
+                  child: Text(
+                    sinAtributo(t.nombre),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: e.texto(14, c: t.noCuadra ? e.acento : e.tinta),
+                  ),
+                ),
+                if (extra != 0)
+                  Text(
+                    conSigno(extra),
+                    style: e.texto(12.5, c: e.acento, w: FontWeight.w700),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
-      const SizedBox(width: 9),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: sinAtributo(t.nombre), style: e.texto(16)),
-                  if (atributo != null ||
-                      (corto != null && t.nombre == t.caracteristica))
-                    TextSpan(
-                      text: atributo != null ? ' (${atributo.group(1)})' : '',
-                      style: e.texto(13.5, c: e.suave),
-                    ),
-                  if (t.pericia)
-                    TextSpan(
-                      text: '  pericia',
-                      style: e.texto(13, c: e.acento, fs: FontStyle.italic),
-                    ),
-                  if (t.fija)
-                    TextSpan(
-                      text: '  a mano',
-                      style: e.texto(13, c: e.suave, fs: FontStyle.italic),
-                    ),
-                ],
+    );
+    if (widget.alTirar == null) return fila;
+    return Row(
+      children: [
+        Expanded(child: fila),
+        Semantics(
+          button: true,
+          label: 'Tirar ${t.nombre}',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _tirarDado(t),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(4, 3, 0, 3),
+              child: IconoRol(
+                'delapouite-rolling-dices',
+                color: e.acento,
+                size: 17,
               ),
             ),
-            if (t.noCuadra)
-              Text(
-                'En la ficha pone ${t.escrito}',
-                style: e.texto(13, c: e.acento, fs: FontStyle.italic),
-              ),
-          ],
-        ),
-      ),
-      if (t.extra.isNotEmpty) ...[
-        const SizedBox(width: 6),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 96),
-          child: Text(
-            t.extra,
-            textAlign: TextAlign.right,
-            style: e.texto(15, c: e.acento, w: FontWeight.w700),
           ),
         ),
       ],
-    ];
+    );
   }
 
   /// Cambiar una salvación o habilidad: competencia, pericia, extras y,
@@ -1089,6 +1127,32 @@ class _FichaPageState extends State<FichaPage> {
 
   /// Corregir una línea, rellenar una casilla fija ([campo] con su
   /// [bloque]) o añadir un dato nuevo (sin [linea] ni [campo]).
+  /// El «+» de Combate: ¿un ataque o algo de la armadura?
+  Future<void> _anadirEnCombate(Personaje p) async {
+    final bloque = await hoja<String>(
+      context,
+      titulo: 'Añadir en Combate',
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Boton(
+            'Un ataque',
+            icono: Icons.gps_fixed,
+            on: true,
+            alTocar: () => Navigator.of(context).pop('Ataques'),
+          ),
+          const SizedBox(height: 8),
+          Boton(
+            'Algo de la armadura',
+            icono: Icons.shield_outlined,
+            alTocar: () => Navigator.of(context).pop('Combate'),
+          ),
+        ],
+      ),
+    );
+    if (bloque != null && mounted) await _editar(p, bloque: bloque);
+  }
+
   Future<void> _editar(
     Personaje p, {
     DatoFicha? linea,
@@ -1373,3 +1437,8 @@ class _FormTiradaState extends State<_FormTirada> {
 /// «Destreza +3 + competencia +3 = +6».
 String _cuentaEnTexto(List<String> partes, int total) =>
     '${partes.join(' + ')} = ${conSigno(total)}';
+
+/// «FUERZA» cabe mal en un medallón de una fila de seis: «FUE», «DES»…
+String _abreviatura(String campo) =>
+    caracteristicas.where((c) => c.$1 == campo).firstOrNull?.$2.toUpperCase() ??
+    campo.toUpperCase();

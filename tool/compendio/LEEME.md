@@ -33,6 +33,13 @@ los licántropos). `4_a_excel.py` lo copia en la pestaña REVISAR del Excel.
 
 ## Por qué el 5.1 y no el 5.2.1
 
+**Decidido con el usuario (2026-12-10): solo el 5.1.** El 5.2/5.2.1 son las reglas de 2024
+(reescriben conjuros, criaturas y objetos, y añaden maestrías de armas, dotes, especies…);
+mezclarlo daría dos versiones de lo mismo. Si el grupo pasa a 2024, sería una segunda edición
+del Libro con un interruptor, no una mezcla.
+
+### Detalle
+
 La partida del usuario va con las reglas de 2014. En las de 2024 (SRD 5.2.1, del que sí hay
 extracciones en español ya hechas, p. ej. gonzalorf/dnd-srd) «Conjurar animales» ya no trae
 bestias con su ficha, que es justo lo que el usuario quiere tener («invocaciones»).

@@ -22,15 +22,13 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   final ajustes = await Ajustes.cargar();
   await Texturas.cargar();
-  final partida = await Partida.cargar(
-    Almacen.delAparato(),
-    biblioteca: Almacen.delAparato('biblioteca'),
-  );
+  final partida = await Partida.cargar(Almacen.delAparato());
   if (kIsWeb && partida.vacia) await _partidaDePruebas(partida);
   // El compendio del SRD 5.1 va dentro de la app: se lee una vez.
   final compendio = Compendio.deJson(
     await rootBundle.loadString('assets/compendio/srd51.json'),
   );
+  partida.usarConjurosOficiales(compendio.conjuros);
   final updater = Updater();
   if (Updater.supported) updater.check();
 
@@ -100,10 +98,7 @@ class AppRol extends StatelessWidget {
     // Solo en el navegador y para capturas: ?t=roble|nogal|mapa.
     final tapete = Tapete.values.where((t) => t.name == q['t']).firstOrNull;
     if (tapete != null) ajustes.tapete = tapete;
-    final forzado = [
-      ...temas,
-      arcano,
-    ].where((e) => e.id == q['e']).firstOrNull;
+    final forzado = [...temas, arcano].where((e) => e.id == q['e']).firstOrNull;
     return ListenableBuilder(
       // También la partida: con «Según el personaje» el tema cambia al
       // cambiar de personaje.

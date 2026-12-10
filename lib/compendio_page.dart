@@ -9,6 +9,7 @@ import 'datos/modelo.dart';
 import 'datos/partida.dart';
 import 'datos/reglas.dart';
 import 'estilo.dart';
+import 'iconos_compendio.dart';
 import 'piezas.dart';
 import 'tirar.dart';
 
@@ -28,12 +29,17 @@ class CompendioPage extends StatefulWidget {
     required this.compendio,
     required this.engranaje,
     this.alTirar,
+    this.abrirConjuros,
   });
 
   final Partida partida;
   final Compendio compendio;
   final Widget engranaje;
   final ValueChanged<Formula>? alTirar;
+
+  /// Cada vez que cambia, se abre la pestaña Conjuros (desde «Buscar en el
+  /// Libro» de la sección Conjuros).
+  final Listenable? abrirConjuros;
 
   @override
   State<CompendioPage> createState() => _CompendioPageState();
@@ -60,7 +66,23 @@ class _CompendioPageState extends State<CompendioPage> {
   Compendio get c => widget.compendio;
 
   @override
+  @override
+  void initState() {
+    super.initState();
+    widget.abrirConjuros?.addListener(_aConjuros);
+  }
+
+  void _aConjuros() => setState(() {
+    _vista = _Vista.conjuros;
+    _abierto = null;
+    _categoria = null;
+    _nivel = null;
+    _busca.clear();
+  });
+
+  @override
   void dispose() {
+    widget.abrirConjuros?.removeListener(_aConjuros);
     _busca.dispose();
     super.dispose();
   }
@@ -330,7 +352,7 @@ class _CompendioPageState extends State<CompendioPage> {
                 Emblema(
                   e,
                   Icons.pets,
-                  dibujo: _dibujoDe(x?.tipo ?? ''),
+                  dibujo: dibujoDeCriatura('${f['Criatura']}', x?.tipo ?? ''),
                   size: 38,
                 ),
                 const SizedBox(width: 10),
@@ -456,7 +478,12 @@ class _CompendioPageState extends State<CompendioPage> {
             children: [
               Row(
                 children: [
-                  Emblema(e, Icons.pets, dibujo: _dibujoDe(x.tipo), size: 42),
+                  Emblema(
+                    e,
+                    Icons.pets,
+                    dibujo: dibujoDeCriatura(x.nombre, x.tipo),
+                    size: 42,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1058,7 +1085,7 @@ class _CompendioPageState extends State<CompendioPage> {
                   Emblema(
                     e,
                     Icons.auto_awesome,
-                    dibujo: _dibujoDeMagico(x.tipo),
+                    dibujo: dibujoDeObjetoMagico(x.nombre, x.tipo),
                     size: 42,
                   ),
                   const SizedBox(width: 10),
@@ -1257,7 +1284,7 @@ class _CompendioPageState extends State<CompendioPage> {
           _tarjetaEquipo(
             e,
             clave: 'a:${x.nombre}',
-            dibujo: x.aDistancia ? 'lorc-high-shot' : 'lorc-broadsword',
+            dibujo: dibujoDeArma(x.nombre, aDistancia: x.aDistancia),
             nombre: x.nombre,
             linea: '${x.categoria} · ${x.tipo.toLowerCase()}',
             grande: x.dano.isEmpty ? '—' : x.dano,
@@ -1293,9 +1320,7 @@ class _CompendioPageState extends State<CompendioPage> {
           _tarjetaEquipo(
             e,
             clave: 'ar:${x.nombre}',
-            dibujo: x.categoria == 'Escudo'
-                ? 'lorc-checked-shield'
-                : 'lorc-breastplate',
+            dibujo: dibujoDeArmadura(x.nombre),
             nombre: x.nombre,
             linea: x.categoria == 'Escudo'
                 ? 'Escudo'
@@ -1516,26 +1541,6 @@ class _CompendioPageState extends State<CompendioPage> {
   }
 }
 
-/// Un dibujo para cada tipo de criatura.
-String _dibujoDe(String tipo) {
-  final t = paraBuscar(tipo);
-  if (t.startsWith('bestia') || t.startsWith('enjambre')) {
-    return 'lorc-horse-head';
-  }
-  if (t.startsWith('dragon')) return 'lorc-fire-silhouette';
-  if (t.startsWith('muerto')) return 'lorc-crowned-skull';
-  if (t.startsWith('celestial')) return 'lorc-holy-symbol';
-  if (t.startsWith('infernal')) return 'lorc-evil-book';
-  if (t.startsWith('feer') || t.startsWith('fata')) return 'lorc-fairy-wand';
-  if (t.startsWith('elemental')) return 'lorc-magic-swirl';
-  if (t.startsWith('constructo')) return 'lorc-checked-shield';
-  if (t.startsWith('planta')) return 'lorc-sprout';
-  if (t.startsWith('humanoide')) return 'lorc-cowled';
-  if (t.startsWith('gigante')) return 'lorc-battle-axe';
-  if (t.startsWith('aberracion')) return 'lorc-third-eye';
-  return 'lorc-crystal-ball';
-}
-
 /// Los tipos de objeto mágico para el filtro, con su rótulo.
 const _tiposMagicos = [
   ('Objeto maravilloso', 'Maravillosos'),
@@ -1548,15 +1553,3 @@ const _tiposMagicos = [
   ('Arma', 'Armas'),
   ('Armadura', 'Armaduras'),
 ];
-
-/// Un dibujo para cada tipo de objeto mágico.
-String _dibujoDeMagico(String tipo) => switch (tipo) {
-  'Anillo' => 'lorc-gems',
-  'Varita' => 'lorc-fairy-wand',
-  'Vara' || 'Bastón' => 'lorc-wizard-staff',
-  'Poción' => 'lorc-round-bottom-flask',
-  'Pergamino' => 'lorc-scroll-unfurled',
-  'Arma' => 'lorc-broadsword',
-  'Armadura' => 'lorc-breastplate',
-  _ => 'lorc-crystal-ball',
-};

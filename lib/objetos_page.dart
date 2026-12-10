@@ -8,6 +8,7 @@ import 'datos/partida.dart';
 import 'dinero_page.dart';
 import 'estilo.dart';
 import 'iconos.dart';
+import 'iconos_compendio.dart';
 import 'objeto_form.dart';
 import 'personajes.dart';
 import 'piezas.dart';
@@ -471,7 +472,12 @@ class _ObjetosPageState extends State<ObjetosPage> {
                   Emblema(
                     e,
                     iconoTipo(o.tipo),
-                    dibujo: dibujoDeTipo[o.tipo] ?? dibujoDeTipo[''],
+                    // Por su nombre (unas botas, una daga…) y, si no dice nada,
+                    // por su tipo.
+                    dibujo:
+                        dibujoDeObjetoPorNombre(o.nombre, o.tipo) ??
+                        dibujoDeTipo[o.tipo] ??
+                        dibujoDeTipo[''],
                   ),
                   const SizedBox(width: 11),
                   Expanded(

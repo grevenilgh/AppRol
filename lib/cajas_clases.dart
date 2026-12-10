@@ -292,7 +292,11 @@ void _discontinua(Canvas c, Path p, Paint pincel, double on, double off) {
   }
 }
 
-/// Los adornos de las esquinas de cada clase.
+/// Los adornos de las esquinas de cada clase. Regla (el usuario vio que
+/// pisaban el texto): todo cabe en un cuadrado de ~12 px pegado a la
+/// esquina, o va en la parte recortada de la caja (las muescas del brujo,
+/// las esquinas curvas del bardo), que queda fuera del texto. Marco además
+/// deja más margen dentro en los temas de clase.
 void _esquinas(Canvas c, Rect r, Estilo e, String clase, double k) {
   final acento = e.acento;
   final borde = e.borde;
@@ -302,9 +306,9 @@ void _esquinas(Canvas c, Rect r, Estilo e, String clase, double k) {
     (r.bottomLeft, 1.0, -1.0),
     (r.bottomRight, -1.0, -1.0),
   ];
-  void clavo(Offset o, [double rr = 2.6]) {
+  void clavo(Offset o, [double rr = 2.2]) {
     c.drawCircle(
-      o + const Offset(0.6, 0.9),
+      o + const Offset(0.5, 0.8),
       rr,
       Paint()..color = Colors.black.withValues(alpha: 0.45),
     );
@@ -326,108 +330,106 @@ void _esquinas(Canvas c, Rect r, Estilo e, String clase, double k) {
 
   switch (clase) {
     case 'Bárbaro':
-      // Flejes de hierro cruzando cada esquina, con dos clavos.
+      // Un fleje de hierro cruzando cada esquina, con un clavo.
       for (final (o, sx, sy) in esquinas) {
-        final a = o + Offset(sx * 20, 0);
-        final b = o + Offset(0, sy * 20);
-        c.drawLine(a, b, _linea(Colors.black.withValues(alpha: 0.55), 6));
-        c.drawLine(a, b, _linea(borde.withValues(alpha: 0.9), 4));
-        clavo(Offset.lerp(a, b, 0.28)!);
-        clavo(Offset.lerp(a, b, 0.72)!);
+        final a = o + Offset(sx * 13, 0);
+        final b = o + Offset(0, sy * 13);
+        c.drawLine(a, b, _linea(Colors.black.withValues(alpha: 0.55), 5));
+        c.drawLine(a, b, _linea(borde.withValues(alpha: 0.9), 3.2));
+        clavo(Offset.lerp(a, b, 0.5)!, 1.9);
       }
     case 'Bardo':
-      // Rizos de filigrana en las esquinas curvadas.
+      // Un rizo de filigrana DENTRO de cada esquina curva (fuera de la
+      // caja), y un punto donde acaba la curva.
       for (final (o, sx, sy) in esquinas) {
-        final centro = o + Offset(sx * (k + 6), sy * (k + 6));
+        final centro = o + Offset(sx * 4.6, sy * 4.6);
         final rizo = Path();
-        for (var i = 0; i <= 40; i++) {
-          final a = i / 40 * pi * 3.2;
-          final rad = 6.5 * (1 - i / 48);
+        for (var i = 0; i <= 36; i++) {
+          final a = i / 36 * pi * 3;
+          final rad = 4.2 * (1 - i / 42);
           final q = centro + Offset(cos(a) * rad * sx, sin(a) * rad * sy);
           i == 0 ? rizo.moveTo(q.dx, q.dy) : rizo.lineTo(q.dx, q.dy);
         }
-        c.drawPath(rizo, _linea(acento.withValues(alpha: 0.8), 1.1));
-        c.drawCircle(
-          o + Offset(sx * (k + 1), sy * (k + 1)),
-          1.8,
-          Paint()..color = acento,
-        );
+        c.drawPath(rizo, _linea(acento.withValues(alpha: 0.85), 1));
       }
     case 'Brujo':
-      // Un ojo en cada muesca y runas en las esquinas.
+      // Un ojo pequeño metido en cada muesca, y una runa en las esquinas.
       final m = r.center.dy;
-      for (final x in [r.left + 13, r.right - 13]) {
-        final o = Offset(x, m);
+      final n = min(k * 0.55, r.height * 0.18);
+      for (final (x, lado) in [(r.left, 1.0), (r.right, -1.0)]) {
+        final o = Offset(x + lado * n * 0.42, m);
         final ojo = Path()
-          ..moveTo(o.dx - 6, o.dy)
-          ..quadraticBezierTo(o.dx, o.dy - 5, o.dx + 6, o.dy)
-          ..quadraticBezierTo(o.dx, o.dy + 5, o.dx - 6, o.dy);
-        c.drawPath(ojo, _linea(acento.withValues(alpha: 0.85), 1));
-        c.drawCircle(o, 1.8, Paint()..color = acento);
+          ..moveTo(o.dx, o.dy - 3.6)
+          ..quadraticBezierTo(o.dx + 2.4, o.dy, o.dx, o.dy + 3.6)
+          ..quadraticBezierTo(o.dx - 2.4, o.dy, o.dx, o.dy - 3.6);
+        c.drawPath(ojo, Paint()..color = acento.withValues(alpha: 0.9));
+        c.drawCircle(o, 0.9, Paint()..color = e.tarjeta);
       }
       final rnd = Random(3);
       for (final (o, sx, sy) in esquinas) {
         runa(
           c,
-          o + Offset(sx * 9, sy * 9),
-          3.2,
+          o + Offset(sx * 6.5, sy * 6.5),
+          2.2,
           0,
-          _linea(acento.withValues(alpha: 0.7), 0.9),
+          _linea(acento.withValues(alpha: 0.75), 0.8),
           rnd,
         );
       }
     case 'Clérigo':
-      // Un sol pequeño en lo alto del arco y cruces abajo.
-      final sol = Offset(r.center.dx, r.top + 1);
-      for (var i = 0; i < 12; i++) {
-        final a = pi + i * pi / 11;
+      // Un sol pequeño en lo alto del arco (los rayos salen hacia fuera) y
+      // dos cruces en las esquinas de abajo.
+      final sol = Offset(r.center.dx, r.top + 0.5);
+      for (var i = 0; i < 9; i++) {
+        final a = pi + (i + 0.5) * pi / 9;
         final d = Offset(cos(a), sin(a));
         c.drawLine(
-          sol + d * -5,
-          sol + d * -10,
+          sol + d * 4.5,
+          sol + d * 8,
           _linea(acento.withValues(alpha: 0.7), 1),
         );
       }
-      c.drawCircle(sol + const Offset(0, 1), 4, Paint()..color = acento);
+      c.drawCircle(sol, 3.2, Paint()..color = acento);
       for (final (o, sx, sy) in esquinas.skip(2)) {
-        final q = o + Offset(sx * 9, sy * 9);
+        final q = o + Offset(sx * 7, sy * 7);
         c.drawLine(
-          q - const Offset(3.5, 0),
-          q + const Offset(3.5, 0),
-          _linea(acento, 1.6),
+          q - const Offset(2.8, 0),
+          q + const Offset(2.8, 0),
+          _linea(acento, 1.4),
         );
         c.drawLine(
-          q - const Offset(0, 3.5),
-          q + const Offset(0, 3.5),
-          _linea(acento, 1.6),
+          q - const Offset(0, 2.8),
+          q + const Offset(0, 2.8),
+          _linea(acento, 1.4),
         );
       }
     case 'Druida':
-      // Ramitas con hojas en las dos esquinas en punta.
+      // Una ramita de tres hojas pegada al canto, en las dos esquinas en
+      // punta (arriba a la derecha y abajo a la izquierda).
       for (final (o, sx, sy) in [esquinas[1], esquinas[2]]) {
-        final base = o + Offset(sx * 4, sy * 4);
-        final punta = base + Offset(sx * 26, sy * 2);
-        c.drawLine(base, punta, _linea(borde, 1.2));
-        for (final (f, lado) in [(0.35, 1.0), (0.6, -1.0), (0.85, 1.0)]) {
+        final base = o + Offset(sx * 3, sy * 3.5);
+        final punta = base + Offset(sx * 18, 0);
+        c.drawLine(base, punta, _linea(borde, 1));
+        for (final (f, lado) in [(0.4, 1.0), (0.65, -1.0), (0.92, 1.0)]) {
           final q = Offset.lerp(base, punta, f)!;
           c.save();
           c.translate(q.dx, q.dy);
           c.rotate(
-            sx > 0 ? (lado > 0 ? -0.6 : 0.6) : pi + (lado > 0 ? 0.6 : -0.6),
+            sx > 0 ? (lado > 0 ? -0.5 : 0.5) : pi + (lado > 0 ? 0.5 : -0.5),
           );
           c.drawPath(
             Path()
               ..moveTo(0, 0)
-              ..quadraticBezierTo(4, -3.5, 9, 0)
-              ..quadraticBezierTo(4, 3.5, 0, 0),
+              ..quadraticBezierTo(3, -2.6, 6.5, 0)
+              ..quadraticBezierTo(3, 2.6, 0, 0),
             Paint()..color = acento.withValues(alpha: 0.85),
           );
           c.restore();
         }
       }
     case 'Explorador':
-      // La esquina doblada, con su sombra, y marcas de brújula.
-      final d = k * 1.3;
+      // La esquina doblada, con su sombra, y una rosa de brújula diminuta.
+      final d = min(k * 1.3, r.height * 0.4);
       final pl = Path()
         ..moveTo(r.right, r.bottom - d)
         ..lineTo(r.right - d, r.bottom - d)
@@ -439,78 +441,75 @@ void _esquinas(Canvas c, Rect r, Estilo e, String clase, double k) {
       );
       c.drawPath(pl, Paint()..color = Color.lerp(e.tarjeta, e.borde, 0.35)!);
       c.drawPath(pl, _linea(borde, 1));
-      final o = r.topLeft + const Offset(11, 11);
-      c.drawCircle(o, 4, _linea(acento.withValues(alpha: 0.8), 0.9));
+      final o = r.topLeft + const Offset(7.5, 7.5);
+      c.drawCircle(o, 2.6, _linea(acento.withValues(alpha: 0.8), 0.8));
       c.drawLine(
-        o - const Offset(0, 7),
-        o + const Offset(0, 7),
-        _linea(acento, 0.9),
+        o - const Offset(0, 5),
+        o + const Offset(0, 5),
+        _linea(acento, 0.8),
       );
       c.drawLine(
-        o - const Offset(7, 0),
-        o + const Offset(7, 0),
-        _linea(acento, 0.9),
-      );
-      c.drawPath(
-        Path()
-          ..moveTo(o.dx, o.dy - 7)
-          ..lineTo(o.dx + 2, o.dy - 3)
-          ..lineTo(o.dx - 2, o.dy - 3)
-          ..close(),
-        Paint()..color = acento,
+        o - const Offset(5, 0),
+        o + const Offset(5, 0),
+        _linea(acento, 0.8),
       );
     case 'Guerrero':
-      // Remaches en los ocho cortes de la placa.
+      // Remaches en los ocho cortes de la placa, pegados al canto.
       final cc = k * 0.8;
       for (final (o, sx, sy) in esquinas) {
-        clavo(o + Offset(sx * (cc + 4), sy * 4.5));
-        clavo(o + Offset(sx * 4.5, sy * (cc + 4)));
+        clavo(o + Offset(sx * (cc + 3.5), sy * 3.8));
+        clavo(o + Offset(sx * 3.8, sy * (cc + 3.5)));
       }
     case 'Hechicero':
-      // Una llamita junto a cada garra.
+      // Una llamita en la punta de cada garra.
       for (final (o, sx, sy) in esquinas) {
-        final q = o + Offset(sx * 12, sy * 12);
+        final q = o + Offset(sx * 5.5, sy * 5.5);
+        c.save();
+        c.translate(q.dx, q.dy);
+        c.scale(0.62);
         final llama = Path()
-          ..moveTo(q.dx, q.dy + 4)
-          ..quadraticBezierTo(q.dx - 5, q.dy, q.dx - 1, q.dy - 7)
-          ..quadraticBezierTo(q.dx + 1, q.dy - 2, q.dx + 3, q.dy - 4)
-          ..quadraticBezierTo(q.dx + 5, q.dy + 1, q.dx, q.dy + 4);
+          ..moveTo(0, 4)
+          ..quadraticBezierTo(-5, 0, -1, -7)
+          ..quadraticBezierTo(1, -2, 3, -4)
+          ..quadraticBezierTo(5, 1, 0, 4);
         c.drawPath(
           llama,
           Paint()
-            ..color = const Color(0xFFFF9A4A).withValues(alpha: 0.4)
+            ..color = const Color(0xFFFF9A4A).withValues(alpha: 0.45)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
         );
         c.drawPath(llama, Paint()..color = acento);
+        c.restore();
       }
     case 'Mago':
-      // Estrellas de cuatro puntas.
+      // Una estrella de cuatro puntas en cada esquina.
       for (final (o, sx, sy) in esquinas) {
-        _estrella4(c, o + Offset(sx * 10, sy * 10), 5, Paint()..color = acento);
+        _estrella4(c, o + Offset(sx * 7, sy * 7), 3.6, Paint()..color = acento);
       }
     case 'Monje':
-      // Una pincelada de tinta arriba a la izquierda y el sello rojo.
+      // Una pincelada fina de tinta sobre el canto de arriba y un sello rojo
+      // pequeño en la esquina de abajo.
       final rnd = Random(r.width.round());
-      for (var i = 0; i < 26; i++) {
-        final x = r.left + 8 + i * 2.2;
-        final grosor = 2.6 * sin(i / 26 * pi) + 0.6;
+      for (var i = 0; i < 24; i++) {
+        final x = r.left + 8 + i * 2;
+        final grosor = 1.6 * sin(i / 24 * pi) + 0.5;
         c.drawCircle(
-          Offset(x, r.top + 6 + rnd.nextDouble() * 0.6),
+          Offset(x, r.top + 3.2 + rnd.nextDouble() * 0.4),
           grosor,
           Paint()..color = e.tinta.withValues(alpha: 0.55),
         );
       }
-      final sello = Rect.fromLTWH(r.right - 20, r.bottom - 20, 12, 12);
+      final sello = Rect.fromLTWH(r.right - 13, r.bottom - 13, 8, 8);
       c.drawRRect(
-        RRect.fromRectAndRadius(sello, const Radius.circular(1.5)),
+        RRect.fromRectAndRadius(sello, const Radius.circular(1)),
         Paint()..color = const Color(0xFFB3261E).withValues(alpha: 0.85),
       );
       c.drawRect(
-        sello.deflate(2.5),
-        _linea(const Color(0xFFFBE3C8).withValues(alpha: 0.8), 0.7),
+        sello.deflate(1.8),
+        _linea(const Color(0xFFFBE3C8).withValues(alpha: 0.8), 0.6),
       );
     case 'Paladín':
-      // Cruces patadas en las esquinas de arriba y en la punta.
+      // Cruces patadas pequeñas en las esquinas de arriba y en la punta.
       void cruz(Offset p, double rr) {
         for (var i = 0; i < 4; i++) {
           c.save();
@@ -528,18 +527,20 @@ void _esquinas(Canvas c, Rect r, Estilo e, String clase, double k) {
           c.restore();
         }
       }
-      cruz(r.topLeft + const Offset(11, 11), 4.5);
-      cruz(r.topRight + const Offset(-11, 11), 4.5);
-      cruz(Offset(r.center.dx, r.bottom - 10), 3.5);
+      cruz(r.topLeft + const Offset(7.5, 7.5), 3.4);
+      cruz(r.topRight + const Offset(-7.5, 7.5), 3.4);
+      cruz(Offset(r.center.dx, r.bottom - 4.5), 2.6);
     case 'Pícaro':
-      // Una daga pequeña en cada esquina cortada.
+      // Una daga pequeña en cada esquina cortada, sobre el corte.
+      final cc = k * 1.1;
       for (final (o, giro) in [
-        (r.topLeft + const Offset(9, 9), -pi / 4),
-        (r.bottomRight + const Offset(-9, -9), 3 * pi / 4),
+        (r.topLeft + Offset(cc * 0.32, cc * 0.32), -pi / 4),
+        (r.bottomRight - Offset(cc * 0.32, cc * 0.32), 3 * pi / 4),
       ]) {
         c.save();
         c.translate(o.dx, o.dy);
-        c.rotate(giro);
+        c.rotate(giro + pi / 2);
+        c.scale(0.7);
         c.drawPath(
           Path()
             ..moveTo(0, -7)

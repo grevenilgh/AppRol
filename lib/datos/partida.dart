@@ -77,18 +77,31 @@ class AlmacenMemoria implements Almacen {
 /// Toda la partida en memoria. Las pantallas leen de aquí y cada cambio se
 /// guarda solo en el móvil.
 class Partida extends ChangeNotifier {
-  Partida(this._almacen, [this._almacenBiblioteca]);
+  Partida(this._almacen);
 
   final Almacen _almacen;
 
-  /// Dónde se guarda la biblioteca de conjuros (si hay dónde).
-  final Almacen? _almacenBiblioteca;
+  /// Los conjuros oficiales del Libro (el compendio del SRD 5.1, que va
+  /// dentro de la app): los pone `main.dart` al arrancar. Con ellos se
+  /// completan los conjuros que se leen del PDF de la ficha y se sabe cuáles
+  /// de un personaje son «personalizados» (no están en el Libro).
+  ///
+  /// Antes era la «biblioteca» que se cargaba de la pestaña CATALOGO del
+  /// Excel; el usuario la quitó (2026-12-10): lo que no esté en el Libro lo
+  /// apunta a mano. Su fichero viejo (`biblioteca.json`) se deja en el
+  /// móvil, sin usar: no se borra nada.
+  final List<Conjuro> conjurosOficiales = [];
 
-  /// La biblioteca de conjuros: fichas sin dueño, para dárselas a quien
-  /// las aprenda. **No va dentro de la app** (parte no es de uso libre):
-  /// llega al importar el Excel de la hoja, de su pestaña `CATALOGO`, y se
-  /// queda en el móvil en un fichero aparte.
-  final List<Conjuro> biblioteca = [];
+  void usarConjurosOficiales(List<Conjuro> oficiales) {
+    conjurosOficiales
+      ..clear()
+      ..addAll(oficiales);
+  }
+
+  /// Si [c] no está en el Libro: lo apuntó él o es de otro libro.
+  bool esPersonalizado(Conjuro c) =>
+      conjurosOficiales.isNotEmpty &&
+      !conjurosOficiales.any((o) => norm(o.nombre) == norm(c.nombre));
 
   final List<Personaje> personajes = [];
   final List<Objeto> objetos = [];
@@ -102,8 +115,8 @@ class Partida extends ChangeNotifier {
   /// guardan tal cual para no perderlas.
   final Map<String, List<dynamic>> otras = {};
 
-  /// Las pestañas con clase propia. La biblioteca de conjuros (`CATALOGO`)
-  /// tampoco va en `otras`: pesa mucho y vive en su propio fichero.
+  /// Las pestañas con clase propia. El `CATALOGO` del Excel (la vieja
+  /// biblioteca de conjuros) tampoco va en `otras`: se ignora.
   static const _conClase = [
     'PERSONAJES',
     'OBJETOS',
@@ -118,8 +131,8 @@ class Partida extends ChangeNotifier {
   String? _actualId;
   Timer? _pendiente;
 
-  static Future<Partida> cargar(Almacen almacen, {Almacen? biblioteca}) async {
-    final p = Partida(almacen, biblioteca);
+  static Future<Partida> cargar(Almacen almacen) async {
+    final p = Partida(almacen);
     try {
       final texto = await almacen.leer();
       if (texto != null && texto.isNotEmpty) {
@@ -128,23 +141,7 @@ class Partida extends ChangeNotifier {
     } catch (_) {
       // Un fichero estropeado no puede impedir abrir la app.
     }
-    try {
-      final texto = await biblioteca?.leer();
-      if (texto != null && texto.isNotEmpty) {
-        p._leerBiblioteca(jsonDecode(texto));
-      }
-    } catch (_) {
-      // Sin biblioteca: se puede seguir apuntando conjuros a mano.
-    }
     return p;
-  }
-
-  void _leerBiblioteca(Object? filas) {
-    biblioteca
-      ..clear()
-      ..addAll(
-        _filas(filas).map(Conjuro.deFila).where((c) => c.nombre.isNotEmpty),
-      );
   }
 
   bool get vacia => personajes.isEmpty && objetos.isEmpty && dinero.isEmpty;
@@ -222,38 +219,10 @@ class Partida extends ChangeNotifier {
 
   /// Sustituye la partida por la que viene en [json] (el formato de la hoja
   /// de Google: una lista de filas por pestaña).
-  /// Si trae la pestaña `CATALOGO` con algo, también cambia la biblioteca;
-  /// si no la trae (una copia de la app), la biblioteca se queda como está.
+  /// La pestaña `CATALOGO` del Excel, si viene, se ignora.
   void importar(Map<String, dynamic> json) {
     _leer(json);
-    final catalogo = json['CATALOGO'];
-    if (catalogo is List && catalogo.isNotEmpty) {
-      _leerBiblioteca(catalogo);
-      _guardarBiblioteca();
-    }
     _cambio();
-  }
-
-  /// Cambia SOLO la biblioteca por la que trae [json] en `CATALOGO`; la
-  /// partida no se toca. Devuelve cuántos conjuros ha traído (0 = no traía
-  /// y se queda la que hubiera).
-  int importarBiblioteca(Map<String, dynamic> json) {
-    final catalogo = json['CATALOGO'];
-    if (catalogo is! List || catalogo.isEmpty) return 0;
-    _leerBiblioteca(catalogo);
-    _guardarBiblioteca();
-    notifyListeners();
-    return biblioteca.length;
-  }
-
-  Future<void> _guardarBiblioteca() async {
-    try {
-      await _almacenBiblioteca?.guardar(
-        jsonEncode([for (final c in biblioteca) c.aFilaDeCatalogo()]),
-      );
-    } catch (_) {
-      // Sin sitio: la biblioteca sigue en memoria hasta cerrar la app.
-    }
   }
 
   /// Avisa a las pantallas y guarda enseguida. Varios cambios seguidos (el
@@ -624,7 +593,7 @@ class Partida extends ChangeNotifier {
     _cambio();
   }
 
-  /// Le da a [nombre] un conjuro de la biblioteca: copia la ficha entera.
+  /// Le da a [nombre] un conjuro del Libro: copia la ficha entera.
   /// Devuelve false si ya lo tenía.
   /// Cambia cada conjuro por su versión oficial (nombre, ficha y texto), y
   /// se queda con lo suyo: si lo tiene preparado y sus etiquetas.
@@ -653,9 +622,9 @@ class Partida extends ChangeNotifier {
     if (pares.isNotEmpty) _cambio();
   }
 
-  bool darConjuro(String nombre, Conjuro deBiblioteca) {
-    if (tieneConjuro(nombre, deBiblioteca.nombre)) return false;
-    conjuros.add(deBiblioteca.copiaPara(nombre));
+  bool darConjuro(String nombre, Conjuro delLibro) {
+    if (tieneConjuro(nombre, delLibro.nombre)) return false;
+    conjuros.add(delLibro.copiaPara(nombre));
     _cambio();
     return true;
   }

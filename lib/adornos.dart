@@ -187,7 +187,14 @@ class Marco extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
     painter: MarcoPainter(e),
-    child: Padding(padding: padding, child: child),
+    // Los temas de clase tienen adornos en las esquinas: un poco más de
+    // margen para que no pisen el texto.
+    child: Padding(
+      padding: e.clase == null
+          ? padding
+          : padding + const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      child: child,
+    ),
   );
 }
 

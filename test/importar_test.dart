@@ -179,8 +179,8 @@ void main() {
       // Los números de la hoja no arrastran el «.0».
       expect(partida.dato('Mamacita', 'Puntos de golpe máximos'), '63');
       expect(partida.contador('Mamacita', inspiracion), 2);
-      // La biblioteca va aparte: ni en la partida ni en la copia.
-      expect(partida.biblioteca.length, greaterThan(300));
+      // El CATALOGO (la vieja biblioteca) se ignora: ni en la partida ni
+      // en la copia.
       expect(partida.otras.containsKey('CATALOGO'), isFalse);
       expect(partida.aJson().containsKey('CATALOGO'), isFalse);
     },

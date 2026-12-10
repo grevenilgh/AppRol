@@ -74,7 +74,7 @@ void main() {
   });
 
   group('Conjuros', () {
-    test('dar uno de la biblioteca lo COPIA, y no dos veces', () {
+    test('dar uno del Libro lo COPIA, y no dos veces', () {
       final p = deEjemplo();
       final deLibro = Conjuro(
         nombre: 'Detectar magia',
@@ -89,34 +89,37 @@ void main() {
       expect(suyo.personaje, 'Irles');
       expect(suyo.id, isNot(deLibro.id));
       expect(suyo.ritual, isTrue);
-      // Corregir el suyo no toca el de la biblioteca.
+      // Corregir el suyo no toca el del Libro.
       suyo.descripcion = 'Mi versión';
       expect(deLibro.descripcion, '');
     });
 
-    test('la biblioteca llega con el CATALOGO y va en su propio fichero', () async {
-      final partida = AlmacenMemoria();
-      final libro = AlmacenMemoria();
-      final p = Partida(partida, libro)
+    test('el CATALOGO del Excel se ignora y sus conjuros no se tocan', () async {
+      final almacen = AlmacenMemoria();
+      final p = Partida(almacen)
         ..importar({
           ...partidaDeEjemplo(),
           'CATALOGO': [
             {'Nombre': 'Luz', 'Nivel': 0, 'Clases': 'Bardo, Clérigo'},
-            {'Nombre': 'Deseo', 'Nivel': 9, 'Clases': 'Mago'},
           ],
         });
+      final antes = [for (final c in p.conjuros) c.nombre];
+      expect(antes, isNotEmpty);
       await p.guardarYa();
-      await Future<void>.delayed(Duration.zero);
-      expect(p.biblioteca.map((c) => c.nombre), ['Luz', 'Deseo']);
-      expect(jsonDecode(partida.texto!), isNot(contains('CATALOGO')));
-      expect((jsonDecode(libro.texto!) as List).length, 2);
+      expect(jsonDecode(almacen.texto!), isNot(contains('CATALOGO')));
+      // Al volver a abrir siguen todos los de sus personajes.
+      final otra = await Partida.cargar(almacen);
+      expect([for (final c in otra.conjuros) c.nombre], antes);
+    });
 
-      // Al volver a abrir, sigue ahí; e importar una copia sin catálogo
-      // (las de la app no lo llevan) no la vacía.
-      final otra = await Partida.cargar(partida, biblioteca: libro);
-      expect(otra.biblioteca.last.nivel, 9);
-      otra.importar(partidaDeEjemplo());
-      expect(otra.biblioteca.length, 2);
+    test('los que no están en el Libro son «personalizados»', () {
+      final p = deEjemplo();
+      final suyos = p.conjurosDe('Mamacita');
+      // Sin el Libro cargado no se marca nada.
+      expect(suyos.any(p.esPersonalizado), isFalse);
+      p.usarConjurosOficiales([Conjuro(nombre: suyos.first.nombre)]);
+      expect(p.esPersonalizado(suyos.first), isFalse);
+      expect(suyos.skip(1).every(p.esPersonalizado), isTrue);
     });
   });
 
