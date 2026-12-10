@@ -356,12 +356,16 @@ class Pestana extends StatelessWidget {
           e,
           on: on,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          // Si no cabe se encoge un poco en vez de cortarse (con cinco
+          // pestañas, en un móvil estrecho).
           child: ExcludeSemantics(
-            child: Text(
-              texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: e.titulo(11.5, c: on ? e.acentoTinta : e.suave),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                texto,
+                maxLines: 1,
+                style: e.titulo(11.5, c: on ? e.acentoTinta : e.suave),
+              ),
             ),
           ),
         ),

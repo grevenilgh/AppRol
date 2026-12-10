@@ -76,17 +76,26 @@ jobs:
             || { echo "::error::El secreto ANDROID_KEYSTORE_BASE64 no es una clave válida"; exit 1; }
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/firma.keystore" >> "$GITHUB_ENV"
 
-      # El nombre sale de pubspec.yaml; el número de compilación es el de
-      # commits MÁS 100: solo sube, y la app lo compara para avisar. Los 100
-      # son porque antes de publicar en GitHub se instalaron a mano versiones
-      # hasta la 23 (con menos, ni avisaría ni Android dejaría instalarla).
+      # Dos números:
+      # - El nombre que se ve (0.1.1, 0.1.2…): los dos primeros salen de
+      #   pubspec.yaml (para pasar a 0.2 se cambia allí) y el tercero es
+      #   cuántas versiones 0.1.x se han publicado ya (las etiquetas).
+      # - El número de compilación, el que mira Android y la app para avisar:
+      #   commits MÁS 100. Los 100 son porque antes de publicar en GitHub se
+      #   instalaron a mano versiones hasta la 23 (con menos, ni avisaría ni
+      #   Android dejaría instalarla).
       - name: Versión
         id: version
         run: |
-          echo "name=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)" >> "$GITHUB_OUTPUT"
+          base=$(sed -n 's/^version: *\([0-9]*\.[0-9]*\).*/\1/p' pubspec.yaml)
+          hechas=$(git tag -l "v$base.*" | wc -l)
+          echo "name=$base.$hechas" >> "$GITHUB_OUTPUT"
           echo "build=$(( $(git rev-list --count HEAD) + 100 ))" >> "$GITHUB_OUTPUT"
 
-      - run: flutter build apk --release --build-number ${{ steps.version.outputs.build }}
+      - run: >
+          flutter build apk --release
+          --build-name ${{ steps.version.outputs.name }}
+          --build-number ${{ steps.version.outputs.build }}
 
       - run: cp build/app/outputs/flutter-apk/app-release.apk AppRol.apk
 

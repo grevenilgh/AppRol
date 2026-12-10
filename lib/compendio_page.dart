@@ -39,7 +39,7 @@ class CompendioPage extends StatefulWidget {
   State<CompendioPage> createState() => _CompendioPageState();
 }
 
-enum _Vista { criaturas, conjuros, armas, armaduras }
+enum _Vista { criaturas, conjuros, armas, armaduras, magicos }
 
 class _CompendioPageState extends State<CompendioPage> {
   var _vista = _Vista.criaturas;
@@ -52,6 +52,9 @@ class _CompendioPageState extends State<CompendioPage> {
   bool _soloSuClase = false;
   bool _soloLosSuyos = false;
   String? _categoria;
+  String? _rareza;
+  bool _soloSintonia = false;
+  bool _soloLosQueLleva = false;
 
   Partida get partida => widget.partida;
   Compendio get c => widget.compendio;
@@ -87,6 +90,7 @@ class _CompendioPageState extends State<CompendioPage> {
         _Vista.conjuros: 'Conjuros',
         _Vista.armas: 'Armas',
         _Vista.armaduras: 'Armaduras',
+        _Vista.magicos: 'Mágicos',
       };
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,6 +113,7 @@ class _CompendioPageState extends State<CompendioPage> {
                     alTocar: () => setState(() {
                       _vista = v;
                       _abierto = null;
+                      _categoria = null;
                     }),
                   ),
                 ),
@@ -131,6 +136,7 @@ class _CompendioPageState extends State<CompendioPage> {
               _Vista.conjuros => _conjuros(e, p, perfil),
               _Vista.armas => _armas(e, p, perfil),
               _Vista.armaduras => _armaduras(e, p, perfil),
+              _Vista.magicos => _magicos(e, p, perfil),
             },
           ),
         ],
@@ -217,6 +223,36 @@ class _CompendioPageState extends State<CompendioPage> {
               t ?? 'Todas',
               _categoria == t,
               () => setState(() => _categoria = t),
+            ),
+        ],
+        _Vista.magicos => [
+          _chip(
+            'Los que lleva',
+            _soloLosQueLleva,
+            () => setState(() => _soloLosQueLleva = !_soloLosQueLleva),
+          ),
+          _chip(
+            'Sintonía',
+            _soloSintonia,
+            () => setState(() => _soloSintonia = !_soloSintonia),
+          ),
+          for (final r in [
+            'Común',
+            'Infrecuente',
+            'Raro',
+            'Muy raro',
+            'Legendario',
+          ])
+            _chip(
+              r,
+              _rareza == r,
+              () => setState(() => _rareza = _rareza == r ? null : r),
+            ),
+          for (final (t, rotulo) in _tiposMagicos)
+            _chip(
+              rotulo,
+              _categoria == t,
+              () => setState(() => _categoria = _categoria == t ? null : t),
             ),
         ],
       },
@@ -922,6 +958,285 @@ class _CompendioPageState extends State<CompendioPage> {
     if (mounted) aviso(context, '${cambian.length} conjuros enlazados.');
   }
 
+  // --- Objetos mágicos -------------------------------------------------------------
+
+  Widget _magicos(Estilo e, Personaje p, Perfil perfil) {
+    final suyos = {for (final o in partida.objetosDe(p.nombre)) norm(o.nombre)};
+    final lista = c.objetosMagicos
+        .where(
+          (x) =>
+              _casa([x.nombre, x.tipo, x.subtipo, x.descripcion]) &&
+              (_rareza == null || x.rareza == _rareza) &&
+              (_categoria == null || x.tipo == _categoria) &&
+              (!_soloSintonia || x.sintonizacion) &&
+              (!_soloLosQueLleva || suyos.contains(norm(x.nombre))),
+        )
+        .toList();
+    final enlaces = enlacesDeObjetos(partida, p.nombre, c);
+    final pendientes = enlaces.where((x) => !x.yaEsta).toList();
+    final cabeza = <Widget>[
+      if (pendientes.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Marco(
+            e,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  pendientes.length == 1
+                      ? '1 objeto de ${p.nombre} está en el compendio oficial'
+                      : '${pendientes.length} objetos de ${p.nombre} están en '
+                            'el compendio oficial',
+                  style: e.titulo(14.5),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Enlazarlos les pone el nombre y el texto del libro, y si '
+                  'requieren sintonización. Lo tuyo se queda.',
+                  style: e.texto(15, c: e.suave),
+                ),
+                const SizedBox(height: 10),
+                Boton(
+                  'Enlazar sus objetos',
+                  icono: Icons.link,
+                  on: true,
+                  alTocar: () => _enlazarObjetos(p, pendientes),
+                ),
+              ],
+            ),
+          ),
+        ),
+    ];
+    if (lista.isEmpty) {
+      return ListView(
+        children: [
+          ...cabeza,
+          _vacio(
+            e,
+            _soloLosQueLleva
+                ? 'No lleva ninguno del compendio (o aún no están enlazados).'
+                : 'Ninguno con ese filtro.',
+          ),
+        ],
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 28),
+      itemCount: lista.length + cabeza.length,
+      itemBuilder: (context, i) {
+        if (i < cabeza.length) return cabeza[i];
+        final x = lista[i - cabeza.length];
+        return _tarjetaMagico(e, p, perfil, x, suyos.contains(norm(x.nombre)));
+      },
+    );
+  }
+
+  Widget _tarjetaMagico(
+    Estilo e,
+    Personaje p,
+    Perfil perfil,
+    ObjetoMagico x,
+    bool loLleva,
+  ) {
+    final clave = 'm:${x.nombre}';
+    final abierta = _abierto == clave;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _abierto = abierta ? null : clave),
+        child: Marco(
+          e,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Emblema(
+                    e,
+                    Icons.auto_awesome,
+                    dibujo: _dibujoDeMagico(x.tipo),
+                    size: 42,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(x.nombre, style: e.titulo(16)),
+                        Text(
+                          x.tipo + (x.subtipo.isEmpty ? '' : ' (${x.subtipo})'),
+                          maxLines: abierta ? 3 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: e.texto(14, c: e.suave, fs: FontStyle.italic),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (loLleva)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Icon(
+                        Icons.check_circle,
+                        size: 19,
+                        color: e.acento,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Chapa(
+                    x.rareza,
+                    fuerte: x.rareza != 'Común' && x.rareza != 'Infrecuente',
+                  ),
+                  if (x.sintonizacion)
+                    Chapa(
+                      x.condicionSintonia.isEmpty
+                          ? 'Sintonía'
+                          : 'Sintonía ${x.condicionSintonia}',
+                    ),
+                ],
+              ),
+              if (abierta) ...[
+                const SizedBox(height: 8),
+                Divisor(e),
+                const SizedBox(height: 6),
+                for (final par in x.descripcion.split('\n'))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Text(par, style: e.texto(15)),
+                  ),
+                Text(
+                  'SRD 5.1',
+                  style: e.texto(13, c: e.suave, fs: FontStyle.italic),
+                ),
+                const SizedBox(height: 10),
+                Boton(
+                  loLleva ? 'Ya lo lleva' : 'A la mochila de ${p.nombre}',
+                  icono: loLleva ? Icons.check : Icons.add,
+                  on: !loLleva,
+                  alTocar: loLleva ? null : () => _anadirMagico(p, perfil, x),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _anadirMagico(Personaje p, Perfil perfil, ObjetoMagico x) async {
+    final si = await _comprobar(
+      titulo: x.nombre,
+      que:
+          'Va a la mochila de ${p.nombre} con el texto del libro'
+          '${x.sintonizacion ? ', marcado como «requiere vínculo»' : ''}.',
+      avisos: perfil.avisosDeObjeto(x),
+      boton: 'Añadir',
+    );
+    if (!si) return;
+    partida.anadirObjeto(
+      Objeto(
+        personaje: p.nombre,
+        nombre: x.nombre,
+        tipo: x.tipoDeMochila,
+        requiereVinculo: x.sintonizacion,
+        descripcion: x.descripcion,
+        etiquetas: [x.rareza.toLowerCase(), x.fuente].join(' · '),
+      ),
+    );
+    if (mounted) aviso(context, '${x.nombre}: a la mochila.');
+  }
+
+  /// Enseña qué objetos suyos se enlazan con cuál (se puede quitar
+  /// cualquiera) y lo hace.
+  Future<void> _enlazarObjetos(Personaje p, List<EnlaceObjeto> enlaces) async {
+    final elegidos = {for (final x in enlaces) x.suyo.id};
+    final si = await hoja<bool>(
+      context,
+      titulo: 'Enlazar con el compendio',
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) {
+          final e = Tema.of(context);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Cada uno toma el nombre y el texto del libro, y si requiere '
+                'sintonización. Se queda con lo suyo: cantidad, equipado, '
+                'vínculo y bonus; lo que tenía escrito va debajo. Quita los '
+                'que no sean el mismo objeto.',
+                style: e.texto(16),
+              ),
+              const SizedBox(height: 10),
+              for (final x in enlaces)
+                Interruptor(
+                  x.suyo.nombre,
+                  elegidos.contains(x.suyo.id),
+                  (v) => set(
+                    () => v
+                        ? elegidos.add(x.suyo.id)
+                        : elegidos.remove(x.suyo.id),
+                  ),
+                  detalle: x.suyo.nombre == x.oficial.nombre
+                      ? '${x.oficial.rareza} · mismo nombre'
+                      : '→ ${x.oficial.nombre} (${x.oficial.rareza.toLowerCase()})',
+                ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Boton(
+                      'Cancelar',
+                      alTocar: () => Navigator.of(context).pop(false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Boton(
+                      'Enlazar ${elegidos.length}',
+                      on: elegidos.isNotEmpty,
+                      alTocar: elegidos.isEmpty
+                          ? null
+                          : () => Navigator.of(context).pop(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (si != true) return;
+    final pares = [
+      for (final x in enlaces)
+        if (elegidos.contains(x.suyo.id))
+          (
+            x.suyo,
+            x.oficial.nombre,
+            x.oficial.descripcion,
+            x.oficial.sintonizacion,
+          ),
+    ];
+    partida.enlazarObjetos(pares);
+    if (mounted) {
+      aviso(
+        context,
+        pares.length == 1
+            ? '1 objeto enlazado.'
+            : '${pares.length} objetos enlazados.',
+      );
+    }
+  }
+
   // --- Armas y armaduras ---------------------------------------------------------
 
   Widget _armas(Estilo e, Personaje p, Perfil perfil) {
@@ -1220,3 +1535,28 @@ String _dibujoDe(String tipo) {
   if (t.startsWith('aberracion')) return 'lorc-third-eye';
   return 'lorc-crystal-ball';
 }
+
+/// Los tipos de objeto mágico para el filtro, con su rótulo.
+const _tiposMagicos = [
+  ('Objeto maravilloso', 'Maravillosos'),
+  ('Anillo', 'Anillos'),
+  ('Varita', 'Varitas'),
+  ('Vara', 'Varas'),
+  ('Bastón', 'Bastones'),
+  ('Poción', 'Pociones'),
+  ('Pergamino', 'Pergaminos'),
+  ('Arma', 'Armas'),
+  ('Armadura', 'Armaduras'),
+];
+
+/// Un dibujo para cada tipo de objeto mágico.
+String _dibujoDeMagico(String tipo) => switch (tipo) {
+  'Anillo' => 'lorc-gems',
+  'Varita' => 'lorc-fairy-wand',
+  'Vara' || 'Bastón' => 'lorc-wizard-staff',
+  'Poción' => 'lorc-round-bottom-flask',
+  'Pergamino' => 'lorc-scroll-unfurled',
+  'Arma' => 'lorc-broadsword',
+  'Armadura' => 'lorc-breastplate',
+  _ => 'lorc-crystal-ball',
+};

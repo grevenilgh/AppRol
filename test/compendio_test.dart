@@ -157,4 +157,83 @@ void main() {
       hasLength(2),
     );
   });
+
+  test('los objetos mágicos del SRD, con su rareza y su sintonización', () {
+    expect(compendio.objetosMagicos, hasLength(240));
+    final capa = compendio.objetoMagico('Capa de protección')!;
+    expect(
+      (capa.tipo, capa.rareza, capa.sintonizacion),
+      ('Objeto maravilloso', 'Infrecuente', true),
+    );
+    expect(capa.descripcion, contains('+1 a la CA'));
+    expect(compendio.objetoMagico('botas aladas')!.rareza, 'Infrecuente');
+    // Varias rarezas según el bonificador: «Variable».
+    expect(compendio.objetoMagico('Arma +1, +2 o +3')!.rareza, 'Variable');
+    expect(compendio.objetoMagico('Orbe de los Dragones')!.rareza, 'Artefacto');
+  });
+
+  test('avisa si su sintonización pide otra clase', () {
+    final perfil = Perfil(bardo(), 'Mamacita');
+    final avisos = [
+      for (final o in compendio.objetosMagicos)
+        if (o.condicionSintonia.isNotEmpty)
+          (o.condicionSintonia, perfil.avisosDeObjeto(o).isNotEmpty),
+    ];
+    // Lo de un bardo no avisa; lo de un clérigo, sí.
+    expect(
+      avisos.where((a) => a.$1.contains('bardo')).every((a) => !a.$2),
+      isTrue,
+    );
+    expect(
+      avisos.where((a) => a.$1 == 'por un clérigo').every((a) => a.$2),
+      isTrue,
+    );
+  });
+
+  test('enlazar sus objetos: el mismo nombre, sin inventar parejas', () {
+    final p = bardo();
+    p.objetos.addAll([
+      Objeto(
+        personaje: 'Mamacita',
+        nombre: 'Capa de Protección',
+        tipo: 'ropa',
+        equipado: true,
+        vinculado: true,
+        requiereVinculo: true,
+        descripcion: 'Me la dio la duquesa.',
+      ),
+      Objeto(personaje: 'Mamacita', nombre: 'Botas aladas'),
+      // Se parece a «Cuero tachonado ilusorio», pero no es ese objeto.
+      Objeto(personaje: 'Mamacita', nombre: 'Armadura Cuero Tachonado'),
+      Objeto(personaje: 'Mamacita', nombre: 'Guantes de ladrón'),
+    ]);
+    final enlaces = enlacesDeObjetos(p, 'Mamacita', compendio);
+    expect(
+      {for (final e in enlaces) e.suyo.nombre: e.oficial.nombre},
+      {
+        'Capa de Protección': 'Capa de protección',
+        'Botas aladas': 'Botas aladas',
+      },
+    );
+    p.enlazarObjetos([
+      for (final e in enlaces)
+        (
+          e.suyo,
+          e.oficial.nombre,
+          e.oficial.descripcion,
+          e.oficial.sintonizacion,
+        ),
+    ]);
+    final capa = p.objetosDe('Mamacita').first;
+    expect(capa.nombre, 'Capa de protección');
+    expect(capa.descripcion, startsWith('Mientras lleves esta capa'));
+    expect(capa.descripcion, endsWith('Me la dio la duquesa.')); // no se pierde
+    expect((capa.tipo, capa.equipado, capa.vinculado), ('ropa', true, true));
+    final botas = p.objetosDe('Mamacita')[1];
+    expect((botas.requiereVinculo, botas.tipo), (true, 'magico'));
+    expect(
+      enlacesDeObjetos(p, 'Mamacita', compendio).every((e) => e.yaEsta),
+      isTrue,
+    );
+  });
 }

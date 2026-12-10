@@ -1,6 +1,8 @@
 """Monta el Excel del compendio (para subirlo a Google Drive como hoja).
 
-Uso: python a_excel.py cruzado.json salida.xlsx
+Uso: python 4_a_excel.py cruzado.json salida.xlsx [objetos.json]
+
+Con objetos.json (de 5_objetos_magicos.py) añade la pestaña OBJETOS_MAGICOS.
 """
 import json
 import sys
@@ -10,6 +12,8 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 d = json.load(open(sys.argv[1], encoding='utf-8'))
+if len(sys.argv) > 3:
+    d['OBJETOS_MAGICOS'] = json.load(open(sys.argv[3], encoding='utf-8'))
 
 COLUMNAS = {
     'ARMAS': ['Nombre', 'Categoría', 'Tipo', 'Daño', 'TipoDaño', 'Versátil', 'Alcance',
@@ -28,6 +32,8 @@ COLUMNAS = {
     'ACCIONES': ['Criatura', 'Sección', 'Nombre', 'Ataque', 'Bonificador', 'Alcance', 'Daño',
                  'DañoMedio', 'TipoDaño', 'DañoExtra', 'Salvación', 'CD', 'Recarga', 'Texto',
                  'Fuente'],
+    'OBJETOS_MAGICOS': ['Nombre', 'Tipo', 'Subtipo', 'Rareza', 'Sintonizacion',
+                        'CondicionSintonia', 'Descripcion', 'Fuente'],
 }
 ANCHAS = {'Descripcion': 70, 'Rasgos': 70, 'Texto': 70, 'Propiedades': 40, 'Escalado': 40,
           'InvocableCon': 34, 'Sentidos': 30, 'Idiomas': 26, 'Velocidad': 22}
@@ -37,7 +43,8 @@ LEEME = [
     ('', False),
     ('Qué es', True),
     ('Armas, armaduras, conjuros y criaturas del Documento de referencia del sistema 5.1 (SRD 5.1) '
-     'oficial en español, ordenados para que la app Grimorio pueda leerlos y tirar los dados.', False),
+     'oficial en español, más sus objetos mágicos, ordenados para que la app Grimorio pueda '
+     'leerlos y tirar los dados.', False),
     ('', False),
     ('Cómo añadir cosas tuyas', True),
     ('Añade filas al final de cada pestaña y pon en «Fuente» lo que quieras (por ejemplo «Casero» '
@@ -55,6 +62,8 @@ LEEME = [
     ('CRIATURAS: PG con sus dados (DadosPG), los seis atributos, y en InvocableCon qué conjuro '
      'la puede traer (Conjurar animales, Encontrar familiar…).', False),
     ('ACCIONES: Bonificador (+4) para el d20, Daño (2d4+2), DañoExtra, Salvación y CD.', False),
+    ('OBJETOS_MAGICOS: Tipo (Objeto maravilloso, Anillo, Arma…), Rareza, y Sintonizacion «sí» '
+     'si requiere sintonización (con su condición, si la tiene, en CondicionSintonia).', False),
     ('', False),
     ('Comprobación', True),
     ('Los números de las criaturas se han comparado con la base de datos inglesa del SRD 2014 '
@@ -81,6 +90,8 @@ for i, (t, negrita) in enumerate(LEEME, 1):
 
 cabecera = PatternFill('solid', fgColor='8C1C13')
 for hoja, cols in COLUMNAS.items():
+    if hoja not in d:
+        continue
     ws = wb.create_sheet(hoja)
     ws.append(cols)
     for fila in d[hoja]:
@@ -105,4 +116,4 @@ for l in open(sys.argv[1].replace('cruzado.json', 'informe.txt'), encoding='utf-
     ws.append([l.rstrip()])
 
 wb.save(sys.argv[2])
-print('ok', {h: len(d[h]) for h in COLUMNAS})
+print('ok', {h: len(d[h]) for h in COLUMNAS if h in d})

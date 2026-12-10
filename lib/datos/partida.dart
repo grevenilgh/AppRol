@@ -828,6 +828,27 @@ class Partida extends ChangeNotifier {
   int vinculadosDe(String nombre) =>
       objetosDe(nombre).where((o) => o.activo && o.vinculado).length;
 
+  /// Cambia cada objeto por el objeto mágico oficial: nombre, texto del
+  /// libro y si requiere sintonización. Se queda con lo suyo (cantidad,
+  /// equipado, vínculo, bonus, etiquetas y tipo) y lo que tenía escrito va
+  /// debajo del texto oficial, para no perderlo.
+  void enlazarObjetos(
+    List<(Objeto, String nombre, String descripcion, bool sintonia)> pares,
+  ) {
+    for (final (o, nombre, texto, sintonia) in pares) {
+      final antes = o.descripcion.trim();
+      o
+        ..nombre = nombre
+        ..requiereVinculo = sintonia
+        ..descripcion = antes.isEmpty || texto.contains(antes)
+            ? texto
+            : '$texto\n\nLo que tenía apuntado: $antes';
+      if (o.tipo.isEmpty) o.tipo = 'magico';
+      if (!sintonia) o.vinculado = false;
+    }
+    if (pares.isNotEmpty) _cambio();
+  }
+
   void anadirObjeto(Objeto o) {
     objetos.add(o);
     _cambio();

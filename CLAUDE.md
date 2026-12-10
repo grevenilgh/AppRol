@@ -94,8 +94,10 @@ Google Sheets), que sigue viva en su repositorio.
   `main` pasa los tests, fabrica `AppRol.apk` firmada con la clave del PC (secreto
   `ANDROID_KEYSTORE_BASE64`, que pone el usuario en Settings → Secrets and variables →
   Actions), comprueba la huella y crea la release `v<versión>-<número>`; la app la ve en
-  Ajustes y se actualiza. **El número es commits + 100** (antes se instalaron a mano hasta la
-  23): no bajar nunca ese 100. Las instalaciones por adb deben llevar un número mayor que la
+  Ajustes y se actualiza. **La versión que se ve sube sola** (0.1.1, 0.1.2…: los dos primeros
+  números de `pubspec.yaml` y el tercero, cuántas etiquetas `v0.1.*` hay; para pasar a 0.2 se
+  cambia `pubspec.yaml`). **El número de compilación es commits + 100** (antes se instalaron a
+  mano hasta la 23): no bajar nunca ese 100. Las instalaciones por adb deben llevar un número mayor que la
   última release, o la app avisará de una «nueva» que es más vieja.
   **No hacer commit ni push sin que lo pida**: subir a `main` es publicar.
 - Se prueba en el móvil del usuario por **depuración inalámbrica** (adb pair, adb connect) e
@@ -394,6 +396,16 @@ o EN exacto; si no, parecido ≥ 0,6 y MISMO nivel: si no, «Tronada» acababa e
 atronadora») y `Partida.enlazarConjuros`. Con su personaje real se enlazan casi todos; los que no están en
 el SRD libre se quedan como están. Filtro «Los que tiene». **El enlace lo hace el usuario
 en su móvil** (no se tocan sus datos desde el PC). Instalado en su Pixel (build 21). Con los 14 temas y sus miniaturas: 193 tests, build 23.
+
+**Objetos mágicos** (2026-12-10, los pidió el usuario: «la capa de protección, las botas
+aladas…»): los 240 del SRD 5.1 (`tool/compendio/5_objetos_magicos.py`; pestaña
+OBJETOS_MAGICOS del Excel y del JSON de la app, que ahora monta `6_a_app.py`). Quinta pestaña
+«Mágicos» del Libro: filtros (los que lleva, sintonía, rareza, tipo), «A la mochila» (con
+«requiere vínculo» si pide sintonización) y avisa si la sintonización es de otra clase.
+«Enlazar sus objetos» (`enlacesDeObjetos`: nombre igual o parecido ≥ 0,8 sin empate; en la hoja
+se puede quitar cualquiera) les pone nombre, texto y sintonización oficiales y deja lo que
+tenían escrito debajo (`Partida.enlazarObjetos`). Lo que no es del SRD (los guantes de ladrón,
+del DMG) se queda como está. 196 tests.
 
 Siguiente: lo que diga el usuario del Compendio; que la app lea además su hoja de Drive (otra
 «Fuente»); luego el micrófono. Pendientes menores: teñir la barra de navegación de Android, citar el dibujo

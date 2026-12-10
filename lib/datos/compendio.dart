@@ -137,6 +137,7 @@ class Compendio {
     required this.armaduras,
     required this.conjuros,
     required this.criaturas,
+    this.objetosMagicos = const [],
   });
 
   factory Compendio.deJson(String texto) {
@@ -155,6 +156,7 @@ class Compendio {
         for (final c in filas('CRIATURAS'))
           Criatura(c, acciones[norm(_t(c['Nombre']))] ?? const []),
       ],
+      objetosMagicos: filas('OBJETOS_MAGICOS').map(ObjetoMagico.new).toList(),
     );
   }
 
@@ -169,6 +171,7 @@ class Compendio {
   final List<Armadura> armaduras;
   final List<Conjuro> conjuros;
   final List<Criatura> criaturas;
+  final List<ObjetoMagico> objetosMagicos;
 
   Criatura? criatura(String nombre) =>
       criaturas.where((c) => norm(c.nombre) == norm(nombre)).firstOrNull;
@@ -355,6 +358,35 @@ class Perfil {
     );
   }
 
+  /// Lo que no cuadra si lleva este objeto mágico: que su sintonización
+  /// pida una clase que no tiene («por un bardo», «por un clérigo o
+  /// paladín»). Cuántos lleva vinculados no se mira: no hay tope.
+  List<Aviso> avisosDeObjeto(ObjetoMagico o) {
+    final r = <Aviso>[];
+    final cond = paraBuscar(o.condicionSintonia);
+    final pide = clasesDeLaHoja.where((k) {
+      // La clase como palabra entera («bardo», «paladin»), no «mag» en
+      // «magia».
+      final raiz = paraBuscar(k).replaceAll(RegExp(r'[oa]$'), '');
+      return RegExp('\\b$raiz[oa]?s?\\b').hasMatch(cond);
+    }).toList();
+    final suyas = clases;
+    if (pide.isNotEmpty && suyas.isNotEmpty && !pide.any(suyas.contains)) {
+      r.add(Aviso('Solo se sintoniza ${o.condicionSintonia}.'));
+    }
+    if (cond.contains('lanzador de conjuros') &&
+        suyas.isNotEmpty &&
+        (nivelMaximoDeConjuro ?? 0) == 0) {
+      r.add(const Aviso('Solo se sintoniza con quien lanza conjuros.'));
+    }
+    if (partida
+        .objetosDe(nombre)
+        .any((x) => norm(x.nombre) == norm(o.nombre))) {
+      r.add(const Aviso('Ya lo lleva.'));
+    }
+    return r;
+  }
+
   /// El arma lista para la mochila, con su ataque y su daño como en la
   /// hoja («+6 1d4+3»): así salen los botones de Atacar y Daño.
   String bonusDeArma(Arma a, {required bool competente}) {
@@ -415,6 +447,91 @@ List<Enlace> enlacesDeConjuros(Partida partida, String nombre, Compendio c) {
       if (x.nivel == suyo.nivel && puntos >= 0.6) oficial ??= x;
     }
     r.add(Enlace(suyo, oficial, exacto: exacto));
+  }
+  return r;
+}
+
+// ---- Objetos mágicos -------------------------------------------------------------
+
+class ObjetoMagico {
+  ObjetoMagico(this.f);
+
+  final Map<String, dynamic> f;
+
+  String get nombre => _t(f['Nombre']);
+
+  /// Objeto maravilloso, Anillo, Arma, Armadura, Varita, Vara, Bastón,
+  /// Poción o Pergamino.
+  String get tipo => _t(f['Tipo']);
+
+  /// Lo de entre paréntesis: «cualquier espada», «media o pesada»…
+  String get subtipo => _t(f['Subtipo']);
+
+  /// Común, Infrecuente, Raro, Muy raro, Legendario, Artefacto o Variable.
+  String get rareza => _t(f['Rareza']);
+  bool get sintonizacion => _t(f['Sintonizacion']).isNotEmpty;
+
+  /// «por un bardo», «por un lanzador de conjuros»… o vacío.
+  String get condicionSintonia => _t(f['CondicionSintonia']);
+  String get descripcion => _t(f['Descripcion']);
+  String get fuente => _t(f['Fuente']);
+
+  /// El tipo de objeto de la mochila que le toca.
+  String get tipoDeMochila => switch (tipo) {
+    'Arma' => 'arma',
+    'Armadura' => 'armadura',
+    'Poción' || 'Pergamino' => 'consumible',
+    _ => 'magico',
+  };
+
+  /// «Objeto maravilloso, infrecuente (requiere sintonización)», como en
+  /// el libro.
+  String get linea => [
+    tipo + (subtipo.isEmpty ? '' : ' ($subtipo)'),
+    rareza.toLowerCase(),
+  ].join(', ');
+}
+
+extension ObjetosDelCompendio on Compendio {
+  ObjetoMagico? objetoMagico(String nombre) =>
+      objetosMagicos.where((o) => norm(o.nombre) == norm(nombre)).firstOrNull;
+}
+
+/// Un objeto del personaje y el objeto mágico oficial que le corresponde.
+class EnlaceObjeto {
+  EnlaceObjeto(this.suyo, this.oficial);
+
+  final Objeto suyo;
+  final ObjetoMagico oficial;
+
+  bool get yaEsta =>
+      suyo.nombre == oficial.nombre &&
+      suyo.descripcion.startsWith(oficial.descripcion);
+}
+
+/// Los objetos de [nombre] que son objetos mágicos del compendio: por
+/// nombre igual o, si no, MUY parecido (de 0,8 para arriba y sin empate),
+/// porque «Armadura cuero tachonado» se parece a «Cuero tachonado ilusorio»
+/// y no es el mismo. Los que no se encuentran no salen.
+List<EnlaceObjeto> enlacesDeObjetos(
+  Partida partida,
+  String nombre,
+  Compendio c,
+) {
+  final r = <EnlaceObjeto>[];
+  for (final suyo in partida.objetosDe(nombre)) {
+    var oficial = c.objetoMagico(suyo.nombre);
+    if (oficial == null) {
+      final puntos = [
+        for (final o in c.objetosMagicos) (o, parecido(suyo.nombre, o.nombre)),
+      ]..sort((a, b) => b.$2.compareTo(a.$2));
+      if (puntos.isNotEmpty &&
+          puntos[0].$2 >= 0.8 &&
+          (puntos.length < 2 || puntos[0].$2 - puntos[1].$2 >= 0.2)) {
+        oficial = puntos[0].$1;
+      }
+    }
+    if (oficial != null) r.add(EnlaceObjeto(suyo, oficial));
   }
   return r;
 }
