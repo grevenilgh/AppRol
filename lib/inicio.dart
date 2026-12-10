@@ -14,6 +14,10 @@ import 'ficha_page.dart';
 import 'notas_page.dart';
 import 'objetos_page.dart';
 import 'update_badge.dart';
+import 'cabecera.dart';
+import 'compendio_page.dart';
+import 'datos/compendio.dart';
+import 'datos/copia_drive.dart';
 import 'updater.dart';
 
 /// Una sección de la app, con su sitio en la barra de abajo.
@@ -34,6 +38,7 @@ const secciones = [
   Seccion(Icons.auto_fix_high_outlined, 'Conjuros', 'lorc-fairy-wand'),
   Seccion(Icons.assignment_ind_outlined, 'Ficha', 'lorc-scroll-unfurled'),
   Seccion(Icons.menu_book_outlined, 'Notas', 'delapouite-scroll-quill'),
+  Seccion(Icons.menu_book_outlined, 'Libro', 'lorc-evil-book'),
   Seccion(Icons.casino_outlined, 'Dados', 'delapouite-rolling-dices'),
 ];
 
@@ -45,14 +50,22 @@ class Inicio extends StatefulWidget {
     required this.estilo,
     required this.ajustes,
     required this.updater,
+    this.copia,
     required this.partida,
+    this.compendio,
     this.seccion = 0,
   });
 
   final Estilo estilo;
   final Ajustes ajustes;
   final Updater updater;
+
+  /// La copia en Google Drive; null en el navegador y en los tests.
+  final CopiaDrive? copia;
   final Partida partida;
+
+  /// El compendio (SRD 5.1); vacío en los tests.
+  final Compendio? compendio;
 
   /// La sección con la que se abre.
   final int seccion;
@@ -76,7 +89,7 @@ class _InicioState extends State<Inicio> {
   /// Salta a Dados con una tirada puesta y rodando (la piden la ficha y
   /// las armas).
   void _tirar(Formula formula) {
-    setState(() => _actual = 4);
+    setState(() => _actual = 5);
     _pedido.value = formula;
   }
 
@@ -86,6 +99,7 @@ class _InicioState extends State<Inicio> {
         ajustes: widget.ajustes,
         updater: widget.updater,
         partida: widget.partida,
+        copia: widget.copia,
       ),
     ),
   );
@@ -113,29 +127,38 @@ class _InicioState extends State<Inicio> {
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
-              child: IndexedStack(
-                index: _actual,
-                children: [
-                  ObjetosPage(
-                    partida: widget.partida,
-                    engranaje: engranaje,
-                    alTirar: _tirar,
-                  ),
-                  ConjurosPage(partida: widget.partida, engranaje: engranaje),
-                  FichaPage(
-                    partida: widget.partida,
-                    engranaje: engranaje,
-                    // Se salta a Dados con la tirada puesta y rodando.
-                    alTirar: _tirar,
-                  ),
-                  NotasPage(partida: widget.partida, engranaje: engranaje),
-                  DadosPage(
-                    engranaje: engranaje,
-                    activa: _actual == 4,
-                    ajustes: widget.ajustes,
-                    pedido: _pedido,
-                  ),
-                ],
+              child: EscondeAlBajar(
+                seccion: _actual,
+                child: IndexedStack(
+                  index: _actual,
+                  children: [
+                    ObjetosPage(
+                      partida: widget.partida,
+                      engranaje: engranaje,
+                      alTirar: _tirar,
+                    ),
+                    ConjurosPage(partida: widget.partida, engranaje: engranaje),
+                    FichaPage(
+                      partida: widget.partida,
+                      engranaje: engranaje,
+                      // Se salta a Dados con la tirada puesta y rodando.
+                      alTirar: _tirar,
+                    ),
+                    NotasPage(partida: widget.partida, engranaje: engranaje),
+                    CompendioPage(
+                      partida: widget.partida,
+                      compendio: widget.compendio ?? Compendio.vacio,
+                      engranaje: engranaje,
+                      alTirar: _tirar,
+                    ),
+                    DadosPage(
+                      engranaje: engranaje,
+                      activa: _actual == 5,
+                      ajustes: widget.ajustes,
+                      pedido: _pedido,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -195,13 +218,16 @@ class _Barra extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             ExcludeSemantics(
-              child: Text(
-                secciones[i].rotulo,
-                maxLines: 1,
-                style: e.titulo(
-                  10.5,
-                  c: color,
-                  w: on ? FontWeight.w700 : FontWeight.w500,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  secciones[i].rotulo,
+                  maxLines: 1,
+                  style: e.titulo(
+                    10.5,
+                    c: color,
+                    w: on ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ),
             ),

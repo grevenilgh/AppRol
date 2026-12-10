@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -6,12 +7,14 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import 'adornos.dart';
 import 'ajustes.dart';
+import 'datos/copia_drive.dart';
 import 'datos/importar.dart';
 import 'datos/modelo.dart';
 import 'datos/partida.dart';
 import 'estilo.dart';
 import 'fondo.dart';
 import 'piezas.dart';
+import 'tema_miniatura.dart';
 import 'updater.dart';
 
 /// Ajustes: el tema, la pantalla encendida y, en «Acerca de», la versión y
@@ -22,11 +25,13 @@ class AjustesPage extends StatefulWidget {
     required this.ajustes,
     required this.updater,
     required this.partida,
+    this.copia,
   });
 
   final Ajustes ajustes;
   final Updater updater;
   final Partida partida;
+  final CopiaDrive? copia;
 
   @override
   State<AjustesPage> createState() => _AjustesPageState();
@@ -47,10 +52,14 @@ class _AjustesPageState extends State<AjustesPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([widget.ajustes, widget.updater]),
+    listenable: Listenable.merge([
+      widget.ajustes,
+      widget.updater,
+      ?widget.copia,
+    ]),
     builder: (context, _) {
       // El tema se pide aquí para que cambie al momento de tocarlo.
-      final e = widget.ajustes.estilo(MediaQuery.platformBrightnessOf(context));
+      final e = Tema.of(context);
       final a = widget.ajustes;
       return Scaffold(
         backgroundColor: e.base,
@@ -77,10 +86,38 @@ class _AjustesPageState extends State<AjustesPage> {
                   const SizedBox(height: 18),
                   Text('Tema', style: e.titulo(15, c: e.suave)),
                   const SizedBox(height: 8),
-                  _opcion(e, 'Como el móvil', 'Claro de día, oscuro de noche',
-                      ModoTema.sistema),
-                  _opcion(e, 'Pergamino', 'Tema claro', ModoTema.claro),
-                  _opcion(e, 'Grimorio', 'Tema oscuro', ModoTema.oscuro),
+                  _eleccion(
+                    e,
+                    'Como el móvil',
+                    'Pergamino de día, Grimorio de noche',
+                    a.temaFijo == null,
+                    () => a.temaFijo = null,
+                  ),
+                  _eleccion(
+                    e,
+                    'Según el personaje',
+                    'El tema de su clase: cambia al cambiar de personaje',
+                    a.temaFijo == segunPersonaje,
+                    () => a.temaFijo = segunPersonaje,
+                  ),
+                  const SizedBox(height: 4),
+                  // Los temas en miniatura, de dos en dos.
+                  for (var i = 0; i < temas.length; i += 2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: _miniatura(e, temas[i], a)),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: i + 1 < temas.length
+                                ? _miniatura(e, temas[i + 1], a)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
                   const SizedBox(height: 18),
                   Text('Pantalla', style: e.titulo(15, c: e.suave)),
                   const SizedBox(height: 8),
@@ -93,8 +130,10 @@ class _AjustesPageState extends State<AjustesPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('No apagar la pantalla',
-                                  style: e.titulo(15)),
+                              Text(
+                                'No apagar la pantalla',
+                                style: e.titulo(15),
+                              ),
                               const SizedBox(height: 3),
                               Text(
                                 'Mientras la app esté abierta',
@@ -175,6 +214,22 @@ class _AjustesPageState extends State<AjustesPage> {
                       ],
                     ),
                   ),
+                  if (widget.copia case final copia?) ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      'Copia en Google Drive',
+                      style: e.titulo(15, c: e.suave),
+                    ),
+                    const SizedBox(height: 8),
+                    Marco(
+                      e,
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _drive(e, copia),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   Text('Acerca de', style: e.titulo(15, c: e.suave)),
                   const SizedBox(height: 8),
@@ -216,16 +271,25 @@ class _AjustesPageState extends State<AjustesPage> {
   /// Elegir un fichero, enseñar lo que trae y, si se confirma, sustituir la
   /// partida. Lo que no se puede leer se dice; nunca se importa a medias.
   Future<void> _importar() async {
-    final Map<String, dynamic> nueva;
+    final Uint8List bytes;
     try {
       final fichero = await FilePicker.pickFile();
       if (fichero == null) return;
-      nueva = leerPartida(await fichero.readAsBytes());
-    } on FicheroNoValido catch (error) {
-      if (mounted) aviso(context, error.motivo);
-      return;
+      bytes = await fichero.readAsBytes();
     } catch (_) {
       if (mounted) aviso(context, 'No se ha podido abrir el fichero.');
+      return;
+    }
+    await _importarBytes(bytes);
+  }
+
+  /// Enseña lo que trae [bytes] y, si se confirma, sustituye la partida.
+  Future<void> _importarBytes(Uint8List bytes) async {
+    final Map<String, dynamic> nueva;
+    try {
+      nueva = leerPartida(bytes);
+    } on FicheroNoValido catch (error) {
+      if (mounted) aviso(context, error.motivo);
       return;
     }
     if (!mounted) return;
@@ -268,6 +332,163 @@ class _AjustesPageState extends State<AjustesPage> {
     );
   }
 
+  // --- Copia en Google Drive ------------------------------------------------
+
+  List<Widget> _drive(Estilo e, CopiaDrive copia) {
+    final ultima = copia.ultima;
+    final cuando = ultima == null
+        ? 'aún ninguna'
+        : fechaDe(ultima) == hoy()
+        ? 'hoy a las ${_hora(ultima)}'
+        : '${fechaBonita(fechaDe(ultima))} a las ${_hora(ultima)}';
+    if (!copia.activa) {
+      return [
+        Text(
+          'Guarda la partida sola en tu Google Drive, en la carpeta '
+          '«Grimorio»: una copia cada día que juegues, y se quedan las de '
+          'los últimos ${CopiaDrive.dias}. La app solo ve lo que ella guarda '
+          'allí, nada más de tu Drive.',
+          style: e.texto(15.5, c: e.suave),
+        ),
+        const SizedBox(height: 12),
+        Boton(
+          'Conectar con Google Drive',
+          icono: Icons.add_to_drive,
+          on: true,
+          alTocar: copia.subiendo ? null : () => _conectar(copia),
+        ),
+      ];
+    }
+    return [
+      Text(
+        copia.cuenta.isEmpty
+            ? 'Guardando en tu Google Drive.'
+            : 'Guardando en el Drive de ${copia.cuenta}.',
+        style: e.texto(15.5),
+      ),
+      const SizedBox(height: 3),
+      Text(
+        copia.subiendo ? 'Subiendo la copia…' : 'Última copia: $cuando.',
+        style: e.texto(15, c: e.suave),
+      ),
+      if (copia.error.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Text(copia.error, style: e.texto(15, c: e.acento)),
+      ],
+      const SizedBox(height: 12),
+      Boton(
+        'Copiar ahora',
+        icono: Icons.cloud_upload_outlined,
+        alTocar: copia.subiendo ? null : () => _copiarAhora(copia),
+      ),
+      const SizedBox(height: 8),
+      Boton(
+        'Recuperar una copia',
+        icono: Icons.restore,
+        alTocar: () => _recuperar(copia),
+      ),
+      const SizedBox(height: 8),
+      Boton(
+        'Dejar de guardar en Drive',
+        icono: Icons.cloud_off_outlined,
+        alTocar: () => _desconectar(copia),
+      ),
+    ];
+  }
+
+  static String _hora(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:'
+      '${d.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _conectar(CopiaDrive copia) async {
+    try {
+      await copia.conectar();
+      if (mounted) aviso(context, 'Conectado. Primera copia guardada.');
+    } on FalloDrive catch (e) {
+      if (mounted) aviso(context, e.motivo);
+    } catch (_) {
+      if (mounted) aviso(context, 'No se ha podido conectar con Google Drive.');
+    }
+  }
+
+  Future<void> _copiarAhora(CopiaDrive copia) async {
+    try {
+      await copia.copiarAhora();
+      if (mounted) aviso(context, 'Copia guardada en Drive.');
+    } on FalloDrive catch (e) {
+      if (mounted) aviso(context, e.motivo);
+    }
+  }
+
+  Future<void> _desconectar(CopiaDrive copia) async {
+    final si = await confirmar(
+      context,
+      'La app dejará de guardar copias en tu Drive. Las que ya están allí '
+      'no se borran.',
+      si: 'Dejar de guardar',
+    );
+    if (si) await copia.desconectar();
+  }
+
+  /// Elegir una de las copias de Drive y cargarla (preguntando antes).
+  Future<void> _recuperar(CopiaDrive copia) async {
+    final List<CopiaRemota> lista;
+    try {
+      lista = await copia.copias();
+    } on FalloDrive catch (e) {
+      if (mounted) aviso(context, e.motivo);
+      return;
+    } catch (_) {
+      if (mounted) {
+        aviso(context, 'No se ha podido mirar Drive (¿sin conexión?).');
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (lista.isEmpty) {
+      aviso(context, 'Aún no hay ninguna copia en Drive.');
+      return;
+    }
+    final elegida = await hoja<CopiaRemota>(
+      context,
+      titulo: 'Recuperar una copia',
+      builder: (context) {
+        final e = Tema.of(context);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Elige el día. Antes de cambiar nada te digo lo que trae.',
+              style: e.texto(15.5, c: e.suave),
+            ),
+            const SizedBox(height: 10),
+            for (final c in lista)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Boton(
+                  [
+                    fechaBonita(c.nombre.substring('Grimorio-'.length)),
+                    if (c.cuando != null) 'a las ${_hora(c.cuando!)}',
+                    if (c.bytes > 0) '· ${(c.bytes / 1024).ceil()} KB',
+                  ].join(' '),
+                  alTocar: () => Navigator.of(context).pop(c),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    if (elegida == null) return;
+    final Uint8List bytes;
+    try {
+      bytes = await copia.bajar(elegida);
+    } catch (_) {
+      if (mounted) aviso(context, 'No se ha podido bajar esa copia.');
+      return;
+    }
+    await _importarBytes(bytes);
+  }
+
   Future<void> _guardarCopia() async {
     try {
       final guardada = await FilePicker.saveFile(
@@ -281,14 +502,85 @@ class _AjustesPageState extends State<AjustesPage> {
     }
   }
 
-  Widget _opcion(Estilo e, String titulo, String detalle, ModoTema modo) =>
-      _eleccion(
-        e,
-        titulo,
-        detalle,
-        widget.ajustes.tema == modo,
-        () => widget.ajustes.tema = modo,
-      );
+  /// Un tema en miniatura (cómo queda la app con él), su nombre y su
+  /// descripción. El elegido lleva un marco del color de acento y una marca.
+  Widget _miniatura(Estilo e, Estilo t, Ajustes a) {
+    final on = a.temaFijo == t.id;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: 'Tema ${t.nombre}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => a.temaFijo = t.id,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                color: on ? e.acento : e.borde.withValues(alpha: 0.35),
+                boxShadow: [
+                  BoxShadow(
+                    color: e.sombra,
+                    blurRadius: on ? 10 : 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(7),
+                child: Stack(
+                  children: [
+                    AspectRatio(
+                      aspectRatio: 200 / 330,
+                      child: MiniaturaTema(t),
+                    ),
+                    if (on)
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: e.acento,
+                          ),
+                          child: Icon(
+                            Icons.check,
+                            size: 16,
+                            color: e.acentoTinta,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              t.nombre,
+              textAlign: TextAlign.center,
+              style: e.titulo(14, c: on ? e.acento : e.tinta),
+            ),
+            Text(
+              t.descripcion.isNotEmpty
+                  ? t.descripcion
+                  : (t.brillo == Brightness.dark
+                        ? 'Tema oscuro'
+                        : 'Tema claro'),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: e.texto(13, c: e.suave),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// Una opción de una lista en la que se elige una sola.
   Widget _eleccion(
@@ -322,10 +614,7 @@ class _AjustesPageState extends State<AjustesPage> {
                       ),
                       Text(
                         detalle,
-                        style: e.texto(
-                          14.5,
-                          c: on ? e.acentoTinta : e.suave,
-                        ),
+                        style: e.texto(14.5, c: on ? e.acentoTinta : e.suave),
                       ),
                     ],
                   ),
@@ -356,8 +645,7 @@ class _AjustesPageState extends State<AjustesPage> {
             ),
           ),
         );
-    Widget linea(String texto) =>
-        Text(texto, style: e.texto(15.5, c: e.suave));
+    Widget linea(String texto) => Text(texto, style: e.texto(15.5, c: e.suave));
 
     if (!Updater.supported) {
       return [linea('Las actualizaciones automáticas solo están en Android.')];

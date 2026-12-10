@@ -5,6 +5,7 @@ import 'package:approl/ajustes.dart';
 import 'package:approl/ajustes_page.dart';
 import 'package:approl/datos/modelo.dart';
 import 'package:approl/datos/partida.dart';
+import 'package:approl/datos/compendio.dart' show clasesDeLaHoja;
 import 'package:approl/estilo.dart';
 import 'package:approl/inicio.dart';
 import 'package:approl/piezas.dart';
@@ -185,8 +186,17 @@ void main() {
     });
   });
 
+  test('Según el personaje: el tema de su clase', () async {
+    final a = await ajustesCon({});
+    a.temaFijo = segunPersonaje;
+    expect(a.estilo(Brightness.light, clase: 'Bardo').nombre, 'Bardo');
+    // Sin clase conocida, como el móvil.
+    expect(a.estilo(Brightness.dark).id, grimorio.id);
+    expect(temasDeClase.map((t) => t.nombre), clasesDeLaHoja);
+  });
+
   group('La app', () {
-    for (final e in [pergamino, grimorio]) {
+    for (final e in temas) {
       for (final pantalla in const [Size(320, 568), Size(375, 812)]) {
         testWidgets(
           '${e.nombre} en ${pantalla.width.round()}x${pantalla.height.round()}: '
@@ -265,8 +275,9 @@ void main() {
       );
       await tester.tap(find.bySemanticsLabel('Ficha'));
       await tester.pump();
-      // La CA se enseña tal cual está escrita.
-      expect(find.text('15+1'), findsOneWidget);
+      // La CA «15+1»: la suma grande y lo escrito, pequeño, debajo.
+      expect(find.text('16'), findsOneWidget);
+      expect(find.text('15 +1'), findsOneWidget);
       // Sin puntos actuales apuntados, se parte de los máximos (63).
       await tester.tap(find.bySemanticsLabel('Quitar un punto de golpe'));
       await tester.pump(const Duration(milliseconds: 400));
@@ -333,7 +344,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Grimorio'));
       await tester.pump();
-      expect(ajustes.tema, ModoTema.oscuro);
+      expect(ajustes.temaFijo, grimorio.id);
 
       // La versión queda abajo del todo: hay que bajar hasta verla.
       await tester.scrollUntilVisible(

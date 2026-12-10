@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ejemplo.dart';
+import 'ficha_pdf.dart';
 import 'modelo.dart';
 
 /// Dónde se guarda la partida. En el móvil, un fichero de la app; en el
@@ -40,9 +41,8 @@ class AlmacenFichero implements Almacen {
 
   final String _nombre;
 
-  Future<File> _fichero() async => File(
-    '${(await getApplicationDocumentsDirectory()).path}/$_nombre.json',
-  );
+  Future<File> _fichero() async =>
+      File('${(await getApplicationDocumentsDirectory()).path}/$_nombre.json');
 
   @override
   Future<String?> leer() async {
@@ -506,6 +506,65 @@ class Partida extends ChangeNotifier {
     _cambio();
   }
 
+  /// Sustituye la ficha IMPORTADA de [nombre] por la que trae el PDF (lo
+  /// mismo que `apiGuardarFichaCompleta` en la web). Sustituir y no mezclar
+  /// es a propósito: tras subir de nivel quieres la ficha nueva.
+  ///
+  /// Lo escrito a mano se respeta: no se borra y además GANA a la línea del
+  /// PDF de la misma característica (mismo bloque y campo), aunque se coloca
+  /// donde diga el PDF. La hoja de papel lleva anotaciones que no están en
+  /// las casillas («+1 capa»), y no se pueden perder en cada importación.
+  /// Devuelve cuántas líneas del PDF han entrado.
+  int importarFichaPdf(String nombre, List<LineaPdf> lineas) {
+    final n = norm(nombre);
+    ficha.removeWhere((f) => norm(f.personaje) == n && !f.aMano);
+    final mias = {
+      for (final f in ficha.where((f) => norm(f.personaje) == n))
+        '${norm(f.bloque)}|${norm(f.campo)}': f,
+    };
+    var cuantas = 0;
+    for (final l in lineas) {
+      if (l.campo.trim().isEmpty || l.valor.trim().isEmpty) continue;
+      final mia = mias['${norm(l.bloque)}|${norm(l.campo)}'];
+      if (mia != null) {
+        mia.orden = l.orden;
+        continue;
+      }
+      ficha.add(
+        DatoFicha(
+          personaje: nombre,
+          bloque: l.bloque,
+          campo: l.campo.trim(),
+          valor: l.valor.trim(),
+          orden: l.orden,
+          origen: 'pdf',
+        ),
+      );
+      cuantas++;
+    }
+    _cambio();
+    return cuantas;
+  }
+
+  /// Pone los espacios de conjuro que trae el PDF, todos libres, en lugar de
+  /// los que tuviera [nombre].
+  void sustituirRanuras(String nombre, Map<int, int> totales) {
+    final n = norm(nombre);
+    ranuras.removeWhere((r) => norm(r.personaje) == n);
+    for (final e in totales.entries) {
+      ranuras.add(
+        Ranura(personaje: nombre, nivel: e.key, total: e.value.clamp(0, 9)),
+      );
+    }
+    _cambio();
+  }
+
+  /// Añade de una vez varios conjuros (los que trae el PDF).
+  void anadirConjuros(Iterable<Conjuro> lista) {
+    conjuros.addAll(lista);
+    _cambio();
+  }
+
   /// El número con el que empieza un texto de la ficha («63», «+3», «2 de
   /// 3»); 0 si no empieza por un número. Solo para los contadores (puntos
   /// de golpe, inspiración, salvaciones contra muerte).
@@ -567,6 +626,33 @@ class Partida extends ChangeNotifier {
 
   /// Le da a [nombre] un conjuro de la biblioteca: copia la ficha entera.
   /// Devuelve false si ya lo tenía.
+  /// Cambia cada conjuro por su versión oficial (nombre, ficha y texto), y
+  /// se queda con lo suyo: si lo tiene preparado y sus etiquetas.
+  void enlazarConjuros(List<(Conjuro, Conjuro)> pares) {
+    for (final (c, o) in pares) {
+      c
+        ..nombre = o.nombre
+        ..nivel = o.nivel
+        ..escuela = o.escuela
+        ..tiempo = o.tiempo
+        ..alcance = o.alcance
+        ..componentes = o.componentes
+        ..duracion = o.duracion
+        ..concentracion = o.concentracion
+        ..ritual = o.ritual
+        ..descripcion = o.descripcion
+        ..nombreEN = o.nombreEN.isNotEmpty ? o.nombreEN : c.nombreEN
+        ..ataqueSalvar = o.ataqueSalvar
+        ..tipoDano = o.tipoDano
+        ..dado = o.dado
+        ..area = o.area
+        ..materialNota = o.materialNota
+        ..clases = o.clases
+        ..fuente = o.fuente.isNotEmpty ? o.fuente : 'SRD 5.1';
+    }
+    if (pares.isNotEmpty) _cambio();
+  }
+
   bool darConjuro(String nombre, Conjuro deBiblioteca) {
     if (tieneConjuro(nombre, deBiblioteca.nombre)) return false;
     conjuros.add(deBiblioteca.copiaPara(nombre));
@@ -627,6 +713,42 @@ class Partida extends ChangeNotifier {
     _cambio();
   }
 
+  // --- Invocaciones ----------------------------------------------------------
+
+  /// Las criaturas que tiene invocadas [nombre] (pestaña INVOCACIONES:
+  /// ID, Personaje, Criatura, Conjuro, PG, PGMax).
+  List<Map<String, dynamic>> invocacionesDe(String nombre) => [
+    for (final f in otras['INVOCACIONES'] ?? const [])
+      if (f is Map<String, dynamic> &&
+          norm('${f['Personaje'] ?? ''}') == norm(nombre))
+        f,
+  ];
+
+  void invocar(String nombre, String criatura, String conjuro, int pg) {
+    (otras['INVOCACIONES'] ??= []).add({
+      'ID': uid(),
+      'Personaje': nombre,
+      'Criatura': criatura,
+      'Conjuro': conjuro,
+      'PG': pg,
+      'PGMax': pg,
+    });
+    _cambio();
+  }
+
+  /// Daño (negativo) o cura (positivo) a una invocación, entre 0 y su máximo.
+  void pgDeInvocacion(Map<String, dynamic> f, int cuanto) {
+    final max = int.tryParse('${f['PGMax']}') ?? 0;
+    final ahora = int.tryParse('${f['PG']}') ?? 0;
+    f['PG'] = (ahora + cuanto).clamp(0, max < 1 ? 9999 : max);
+    _cambio();
+  }
+
+  void despedir(Map<String, dynamic> f) {
+    otras['INVOCACIONES']?.remove(f);
+    _cambio();
+  }
+
   // --- Notas ----------------------------------------------------------------
 
   /// El nombre de la fila técnica de la que cuelgan las notas de campaña.
@@ -642,7 +764,11 @@ class Partida extends ChangeNotifier {
         if (norm(notas[i].personaje) == n &&
             (q.isEmpty ||
                 paraBuscar(
-                  [notas[i].titulo, notas[i].texto, notas[i].etiquetas].join(' '),
+                  [
+                    notas[i].titulo,
+                    notas[i].texto,
+                    notas[i].etiquetas,
+                  ].join(' '),
                 ).contains(q)))
           (i, notas[i]),
     ];
@@ -792,7 +918,8 @@ class Partida extends ChangeNotifier {
       dinero.add(
         Movimiento(
           personaje: o.personaje,
-          concepto: 'Compra: ${o.nombre}${o.cantidad > 1 ? ' ×${o.cantidad}' : ''}',
+          concepto:
+              'Compra: ${o.nombre}${o.cantidad > 1 ? ' ×${o.cantidad}' : ''}',
           cobre: -cobre.abs(),
         ),
       );

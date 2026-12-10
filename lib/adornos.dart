@@ -2,7 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import 'cajas_clases.dart';
 import 'estilo.dart';
+import 'fondo_clases.dart' show emblemaDeClase, pintarIcono;
 import 'iconos.dart';
 
 // Los adornos de cada estilo, todos dibujados (sin imágenes): el marco de
@@ -190,12 +192,21 @@ class Marco extends StatelessWidget {
 }
 
 class MarcoPainter extends CustomPainter {
-  const MarcoPainter(this.e);
+  const MarcoPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
   void paint(Canvas c, Size s) {
+    // Los temas de clase tienen su propia caja (cajas_clases.dart).
+    if (tema.clase != null) return pintarCajaDeClase(c, s, tema);
+    conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+  }
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = Offset.zero & s;
     switch (e.fondo) {
       case Fondo.pergamino:
@@ -386,7 +397,7 @@ class MarcoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(MarcoPainter old) => old.e != e;
+  bool shouldRepaint(MarcoPainter old) => old.tema != tema;
 }
 
 // --- Placas: pestañas y botones --------------------------------------------
@@ -416,13 +427,21 @@ class Placa extends StatelessWidget {
 }
 
 class PlacaPainter extends CustomPainter {
-  const PlacaPainter(this.e, this.on);
+  const PlacaPainter(this.tema, this.on);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
   final bool on;
 
   @override
   void paint(Canvas c, Size s) {
+    if (tema.clase != null) return pintarPlacaDeClase(c, s, tema, on);
+    conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+  }
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = Offset.zero & s;
     final w = s.width;
     final h = s.height;
@@ -552,7 +571,7 @@ class PlacaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(PlacaPainter old) => old.e != e || old.on != on;
+  bool shouldRepaint(PlacaPainter old) => old.tema != tema || old.on != on;
 }
 
 // --- Emblema: el redondel del icono de cada objeto --------------------------
@@ -585,7 +604,9 @@ class Emblema extends StatelessWidget {
     child: CustomPaint(
       painter: _EmblemaPainter(e),
       child: dibujo != null
-          ? Center(child: IconoRol(dibujo!, color: _color, size: size * 0.56))
+          ? Center(
+              child: IconoRol(dibujo!, color: _color, size: size * 0.56),
+            )
           : espada
           ? CustomPaint(painter: _EspadaPainter(_color))
           : Icon(
@@ -631,12 +652,18 @@ class _EspadaPainter extends CustomPainter {
 }
 
 class _EmblemaPainter extends CustomPainter {
-  const _EmblemaPainter(this.e);
+  const _EmblemaPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final o = s.center(Offset.zero);
     final r = s.width / 2;
     switch (e.fondo) {
@@ -714,7 +741,7 @@ class _EmblemaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EmblemaPainter old) => old.e != e;
+  bool shouldRepaint(_EmblemaPainter old) => old.tema != tema;
 }
 
 // --- Sello: el retrato del personaje y el botón de añadir -------------------
@@ -744,12 +771,18 @@ class Sello extends StatelessWidget {
 }
 
 class _SelloPainter extends CustomPainter {
-  const _SelloPainter(this.e);
+  const _SelloPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final o = s.center(Offset.zero);
     final r = s.width / 2;
     final caja = Rect.fromCircle(center: o, radius: r);
@@ -883,7 +916,7 @@ class _SelloPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SelloPainter old) => old.e != e;
+  bool shouldRepaint(_SelloPainter old) => old.tema != tema;
 }
 
 // --- Divisor: una raya con su adorno en medio -------------------------------
@@ -902,14 +935,22 @@ class Divisor extends StatelessWidget {
 }
 
 class _DivisorPainter extends CustomPainter {
-  const _DivisorPainter(this.e);
+  const _DivisorPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final o = s.center(Offset.zero);
-    final color = e.fondo == Fondo.pergamino ? const Color(0xFF7A5630) : e.borde;
+    final color = e.fondo == Fondo.pergamino
+        ? const Color(0xFF7A5630)
+        : e.borde;
     for (final lado in [-1.0, 1.0]) {
       final a = o + Offset(lado * 20, 0);
       final b = Offset(lado < 0 ? 0 : s.width, o.dy);
@@ -918,9 +959,8 @@ class _DivisorPainter extends CustomPainter {
         b,
         Paint()
           ..strokeWidth = 1
-          ..shader = LinearGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ).createShader(Rect.fromPoints(a, b + const Offset(0, 1))),
+          ..shader = LinearGradient(colors: [color, color.withValues(alpha: 0)])
+              .createShader(Rect.fromPoints(a, b + const Offset(0, 1))),
       );
       // Un rizo a cada lado.
       c.drawArc(
@@ -934,6 +974,12 @@ class _DivisorPainter extends CustomPainter {
           ..color = color,
       );
     }
+    // En los temas de clase, su emblema en vez del rombo.
+    final emblema = emblemaDeClase[tema.clase];
+    if (emblema != null) {
+      pintarIcono(c, emblema, o, 15, Paint()..color = e.acento);
+      return;
+    }
     c.drawPath(rombo(o, 5), Paint()..color = e.acento);
     c.drawPath(
       rombo(o, 5),
@@ -945,7 +991,7 @@ class _DivisorPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DivisorPainter old) => old.e != e;
+  bool shouldRepaint(_DivisorPainter old) => old.tema != tema;
 }
 
 // --- Monedas ----------------------------------------------------------------
@@ -958,10 +1004,8 @@ class Moneda extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    size: Size.square(size),
-    painter: _MonedaPainter(c1, c2),
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _MonedaPainter(c1, c2));
 }
 
 class _MonedaPainter extends CustomPainter {
@@ -1002,12 +1046,14 @@ class _MonedaPainter extends CustomPainter {
     final estrella = Path();
     for (var i = 0; i < 8; i++) {
       final rad = r * (i.isEven ? 0.5 : 0.17);
-      final p = o + Offset(cos(i * pi / 4 - pi / 2), sin(i * pi / 4 - pi / 2)) * rad;
+      final p =
+          o + Offset(cos(i * pi / 4 - pi / 2), sin(i * pi / 4 - pi / 2)) * rad;
       i == 0 ? estrella.moveTo(p.dx, p.dy) : estrella.lineTo(p.dx, p.dy);
     }
     c.drawPath(
       estrella..close(),
-      Paint()..color = Color.lerp(c2, Colors.black, 0.25)!.withValues(alpha: 0.7),
+      Paint()
+        ..color = Color.lerp(c2, Colors.black, 0.25)!.withValues(alpha: 0.7),
     );
   }
 
@@ -1018,21 +1064,29 @@ class _MonedaPainter extends CustomPainter {
 // --- La bandeja de los dados ------------------------------------------------
 
 class BandejaPainter extends CustomPainter {
-  const BandejaPainter(this.e);
+  const BandejaPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   /// Lo que mide el marco: los dados caen dentro.
   static const double marco = 15;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = Offset.zero & s;
     final rnd = Random(11);
     final dentro = r.deflate(marco);
     c.drawRRect(
-      RRect.fromRectAndRadius(r, const Radius.circular(12))
-          .shift(const Offset(0, 5)),
+      RRect.fromRectAndRadius(
+        r,
+        const Radius.circular(12),
+      ).shift(const Offset(0, 5)),
       Paint()
         ..color = Colors.black.withValues(alpha: 0.55)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
@@ -1061,7 +1115,13 @@ class BandejaPainter extends CustomPainter {
             ..strokeWidth = 1
             ..color = const Color(0xFFD09A5C).withValues(alpha: 0.55),
         );
-        _tapete(c, dentro, rnd, const Color(0xFF42804F), const Color(0xFF173420));
+        _tapete(
+          c,
+          dentro,
+          rnd,
+          const Color(0xFF42804F),
+          const Color(0xFF173420),
+        );
         for (final o in [
           r.deflate(7.5).topLeft,
           r.deflate(7.5).topRight,
@@ -1099,7 +1159,13 @@ class BandejaPainter extends CustomPainter {
         // Un trenzado entre los dos filetes.
         final medio = r.deflate(7.2);
         puntadas(c, medio, grabado..strokeWidth = 2.2, on: 2.2, off: 4);
-        _tapete(c, dentro, rnd, const Color(0xFF86202F), const Color(0xFF28060B));
+        _tapete(
+          c,
+          dentro,
+          rnd,
+          const Color(0xFF86202F),
+          const Color(0xFF28060B),
+        );
         for (final o in [
           medio.topLeft,
           medio.topRight,
@@ -1112,7 +1178,11 @@ class BandejaPainter extends CustomPainter {
             Paint()
               ..shader = const RadialGradient(
                 center: Alignment(-0.4, -0.5),
-                colors: [Color(0xFFFF8A80), Color(0xFFB01C1C), Color(0xFF4A0808)],
+                colors: [
+                  Color(0xFFFF8A80),
+                  Color(0xFFB01C1C),
+                  Color(0xFF4A0808),
+                ],
               ).createShader(Rect.fromCircle(center: o, radius: 4.2)),
           );
         }
@@ -1233,18 +1303,42 @@ class BandejaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BandejaPainter old) => old.e != e;
+  bool shouldRepaint(BandejaPainter old) => old.tema != tema;
 }
 
 // --- La barra de abajo ------------------------------------------------------
 
 class BarraPainter extends CustomPainter {
-  const BarraPainter(this.e);
+  const BarraPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
   void paint(Canvas c, Size s) {
+    conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+    // Temas de clase: una cenefa con su emblema, muy tenue.
+    final emblema = emblemaDeClase[tema.clase];
+    if (emblema != null) {
+      final p = Paint()..color = tema.barraAcento.withValues(alpha: 0.13);
+      var i = 0;
+      for (var x = 14.0; x < s.width; x += 30) {
+        pintarIcono(
+          c,
+          emblema,
+          Offset(x, s.height * 0.55),
+          16,
+          p,
+          giro: i.isEven ? -0.2 : 0.2,
+        );
+        i++;
+      }
+    }
+  }
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = Offset.zero & s;
     final rnd = Random(3);
     c.save();
@@ -1326,5 +1420,5 @@ class BarraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(BarraPainter old) => old.e != e;
+  bool shouldRepaint(BarraPainter old) => old.tema != tema;
 }

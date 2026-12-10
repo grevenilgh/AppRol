@@ -138,12 +138,18 @@ class Cinta extends StatelessWidget {
 }
 
 class _CintaPainter extends CustomPainter {
-  const _CintaPainter(this.e);
+  const _CintaPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     const cola = 20.0, baja = 10.0;
     final alto = s.height - baja;
     final oscuro = Color.lerp(e.acento, Colors.black, 0.45)!;
@@ -208,7 +214,7 @@ class _CintaPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CintaPainter old) => old.e != e;
+  bool shouldRepaint(_CintaPainter old) => old.tema != tema;
 }
 
 /// El escudo de la clase de armadura.
@@ -239,12 +245,18 @@ class Escudo extends StatelessWidget {
 }
 
 class _EscudoPainter extends CustomPainter {
-  const _EscudoPainter(this.e);
+  const _EscudoPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = (Offset.zero & s).deflate(2);
     final forma = escudo(r);
     c.drawPath(
@@ -295,7 +307,7 @@ class _EscudoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_EscudoPainter old) => old.e != e;
+  bool shouldRepaint(_EscudoPainter old) => old.tema != tema;
 }
 
 /// El corazón de los puntos de golpe, como una gema roja.
@@ -464,13 +476,19 @@ class Calavera extends StatelessWidget {
 }
 
 class _CalaveraPainter extends CustomPainter {
-  const _CalaveraPainter(this.e, this.llena);
+  const _CalaveraPainter(this.tema, this.llena);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
   final bool llena;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final forma = calavera((Offset.zero & s).deflate(s.width * 0.05));
     if (llena) {
       c.drawPath(
@@ -500,7 +518,7 @@ class _CalaveraPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CalaveraPainter old) => old.e != e || old.llena != llena;
+  bool shouldRepaint(_CalaveraPainter old) => old.tema != tema || old.llena != llena;
 }
 
 /// El medallón de una característica: un disco con su aro de metal y,
@@ -594,12 +612,18 @@ class Medallon extends StatelessWidget {
 }
 
 class _MedallonPainter extends CustomPainter {
-  const _MedallonPainter(this.e);
+  const _MedallonPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final o = s.center(Offset.zero);
     final r = s.width / 2 - 2;
     c.drawCircle(
@@ -655,5 +679,5 @@ class _MedallonPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MedallonPainter old) => old.e != e;
+  bool shouldRepaint(_MedallonPainter old) => old.tema != tema;
 }

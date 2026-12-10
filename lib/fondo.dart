@@ -4,15 +4,28 @@ import 'package:flutter/material.dart';
 
 import 'adornos.dart';
 import 'estilo.dart';
+import 'fondo_clases.dart';
 
 /// El fondo de toda la pantalla, dibujado: sin imágenes.
 class FondoPainter extends CustomPainter {
-  const FondoPainter(this.e);
+  const FondoPainter(this.tema);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
 
   @override
   void paint(Canvas c, Size s) {
+    conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+    // Los temas de clase: sus motivos, con los colores ya teñidos.
+    c.save();
+    c.clipRect(Offset.zero & s);
+    pintarMotivosDeClase(c, s, tema);
+    c.restore();
+  }
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final r = Offset.zero & s;
     final rnd = Random(7);
     c.save();
@@ -59,7 +72,13 @@ class FondoPainter extends CustomPainter {
       final l = 4 + rnd.nextDouble() * 14;
       c.drawLine(o, o + Offset(cos(a) * l, sin(a) * l * 0.3), fibra);
     }
-    // Una rosa de los vientos a tinta, como en la esquina de un mapa.
+    // Una rosa de los vientos a tinta, como en la esquina de un mapa (los
+    // temas de clase ponen ahí su emblema).
+    if (tema.clase == null) _rosa(c, s);
+    _orla(c, r);
+  }
+
+  void _rosa(Canvas c, Size s) {
     final o = Offset(s.width * 0.76, s.height * 0.8);
     final R = s.width * 0.3;
     final tinta = Paint()
@@ -71,7 +90,13 @@ class FondoPainter extends CustomPainter {
     c.drawCircle(o, R * 0.5, tinta);
     for (var i = 0; i < 16; i++) {
       final a = i * pi / 8 - pi / 2;
-      final largo = R * (i % 4 == 0 ? 1.18 : i.isEven ? 0.82 : 0.5);
+      final largo =
+          R *
+          (i % 4 == 0
+              ? 1.18
+              : i.isEven
+              ? 0.82
+              : 0.5);
       final punta = o + Offset(cos(a), sin(a)) * largo;
       final ala = R * 0.11;
       final izq = o + Offset(cos(a - pi / 2), sin(a - pi / 2)) * ala;
@@ -96,6 +121,9 @@ class FondoPainter extends CustomPainter {
       final d = Offset(cos(i * pi / 36), sin(i * pi / 36));
       c.drawLine(o + d * (R * 0.93), o + d * R, tinta);
     }
+  }
+
+  void _orla(Canvas c, Rect r) {
     // Los bordes quemados y la orla del pliego.
     c.drawRect(
       r,
@@ -229,6 +257,7 @@ class FondoPainter extends CustomPainter {
       c.drawLine(o - Offset(0, t), o + Offset(0, t), destello);
       c.drawCircle(o, 1.2, Paint()..color = Colors.white);
     }
+    if (tema.clase != null) return;
     // Una constelación.
     final astros = [
       for (final (x, y) in const [
@@ -284,5 +313,5 @@ class FondoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(FondoPainter old) => old.e != e;
+  bool shouldRepaint(FondoPainter old) => old.tema != tema;
 }

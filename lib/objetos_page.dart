@@ -117,22 +117,7 @@ class _ObjetosPageState extends State<ObjetosPage> {
               ),
             ],
           ),
-          Positioned(
-            right: 0,
-            bottom: 14,
-            child: Semantics(
-              button: true,
-              label: 'Añadir objeto',
-              child: GestureDetector(
-                onTap: () => _anadir(p),
-                child: Sello(
-                  e,
-                  size: 62,
-                  child: Icon(Icons.add, size: 30, color: Sello.tinta(e)),
-                ),
-              ),
-            ),
-          ),
+          BotonAnadir('Añadir objeto', alTocar: () => _anadir(p)),
         ],
       );
     },
@@ -401,6 +386,28 @@ class _ObjetosPageState extends State<ObjetosPage> {
   Widget _lista(Estilo e, List<Objeto> visibles) {
     if (visibles.isEmpty) {
       final hayFiltro = _busca.text.isNotEmpty || _tipo != null;
+      final p = partida.actual;
+      if (!hayFiltro) {
+        return SingleChildScrollView(
+          child: Vacio(
+            dibujo: _zona == Zona.historico
+                ? 'lorc-gems'
+                : 'delapouite-backpack',
+            titulo: switch (_zona) {
+              Zona.equipado => 'No lleva nada puesto',
+              Zona.sinEquipar => 'La mochila está vacía',
+              Zona.historico => 'Nada gastado, perdido ni vendido',
+            },
+            texto: _zona == Zona.historico
+                ? 'Aquí acaba lo que se gasta, se pierde o se vende.'
+                : 'Armas, pociones, tesoros… o algo del Libro.',
+            boton: _zona == Zona.historico || p == null
+                ? null
+                : 'Añadir objeto',
+            alTocar: p == null ? null : () => _anadir(p),
+          ),
+        );
+      }
       return Padding(
         padding: const EdgeInsets.only(top: 24),
         child: Text(

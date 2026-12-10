@@ -114,7 +114,30 @@ class _NotasPageState extends State<NotasPage> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: lista.isEmpty
+                child: lista.isEmpty && _busca.text.isEmpty
+                    ? SingleChildScrollView(
+                        child: Vacio(
+                          dibujo: _delGrupo
+                              ? 'lorc-scroll-unfurled'
+                              : 'delapouite-scroll-quill',
+                          titulo: _delGrupo
+                              ? 'El cuaderno del grupo está en blanco'
+                              : 'Aún no tiene notas',
+                          texto: _delGrupo
+                              ? 'Lo que es de todos: misiones, deudas, nombres '
+                                    'que no hay que olvidar.'
+                              : 'Pistas, secretos, lo que le debe a quién… '
+                                    'Se puede dictar con el micrófono del teclado.',
+                          boton: 'Escribir la primera',
+                          alTocar: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  NotaForm(partida: partida, personaje: de),
+                            ),
+                          ),
+                        ),
+                      )
+                    : lista.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.only(top: 24),
                         child: Text(

@@ -14,6 +14,9 @@ Path _trazado(String nombre) => _trazados.putIfAbsent(
   () => parseSvgPathData(trazadosDeIconos[nombre] ?? ''),
 );
 
+/// El trazado de un icono (lienzo de 512 × 512), para pintarlo a mano.
+Path trazadoDeIcono(String nombre) => _trazado(nombre);
+
 /// Un icono de rol por su nombre (el del fichero de `assets/iconos`).
 class IconoRol extends StatelessWidget {
   const IconoRol(

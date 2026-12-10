@@ -34,7 +34,7 @@ Google Sheets), que sigue viva en su repositorio.
    agitando el móvil.
 5. Datos en el móvil + copia de seguridad en el Google Drive del usuario.
 6. Importar los datos de la hoja actual (botón «Exportar todo» en la app web) y el PDF de la ficha.
-7. **Al final**: APK automática con GitHub Actions y primera subida al repositorio.
+7. APK automática con GitHub Actions (hecho: `publicar.yml`).
 
 ## Mapa de ficheros
 
@@ -63,6 +63,13 @@ Google Sheets), que sigue viva en su repositorio.
 | `lib/datos/ejemplo.dart` | Conjuros, espacios, notas y ficha de ejemplo. GENERADO desde el `ejemplo.js` de la app web |
 | `tool/excel_a_json.dart` | Pasa el Excel real a `datos-reales/partida.json` para probar en el navegador (`dart run tool/excel_a_json.dart`) |
 | `test/resto_test.dart` | Tests de las reglas de conjuros, espacios, notas y ficha |
+| `lib/datos/ficha_pdf.dart`, `lib/ficha_pdf_hoja.dart` | Importar la ficha de la hoja rellenable en PDF (el lector de la web pasado a Dart) y su pantalla de revisión. Tests en `test/ficha_pdf_test.dart` |
+| `lib/datos/pdf_cifrado.dart` | Leer PDF protegidos sin contraseña de apertura (RC4, AES-128, AES-256) y `objetosDelPdf`: todos los objetos legibles, con los flujos de objetos abiertos. Lo usan el importador y el relleno |
+| `lib/datos/hoja_oficial.dart` | La hoja oficial: traduce los nombres de casilla de la 4.5 a los de la web (conjuros por POSICIÓN), saca los valores de la ficha (`valoresParaHoja`) y los escribe (`rellenarHoja`, añadiendo al final del PDF, cifrado igual). Tests en `test/hoja_oficial_test.dart` |
+| `lib/datos/ficha_ilustrada.dart` | La ficha en PDF con el estilo de la app (paquete `pdf`, letras de la app) |
+| `lib/ficha_exportar.dart` | El menú del botón PDF de la Ficha: ficha ilustrada, rellenar la hoja oficial (la hoja en blanco la elige el usuario una vez y se guarda en el móvil) e importar. Comparte con `share_plus` |
+| `tool/ficha_pdf_maqueta_test.dart`, `tool/hoja_rellena_maqueta_test.dart`, `tool/hoja_real_test.dart` | Sacan los PDF con los datos reales a `docs/maquetas/` para verlos (no son tests de verdad) |
+| `lib/datos/copia_drive.dart` | Copia automática en Google Drive (carpeta «Grimorio», una por día, 15 días). Tests con un Drive de mentira en `test/copia_drive_test.dart`. Registro en Google: `docs/DRIVE.md` |
 | `lib/muestras.dart` | **Provisional**: Dados de muestra (tirada fija, botones que no hacen nada). Se sustituye en la fase 4 |
 | `lib/updater.dart`, `lib/update_badge.dart` | Aviso de versión nueva e instalación de la APK. Copiados de mtglifecounter |
 | `android/.../MainActivity.kt` | Abre el instalador de Android con la APK descargada (canal `approl/update`) |
@@ -83,10 +90,14 @@ Google Sheets), que sigue viva en su repositorio.
   de los tests, más ancha, los desbordamientos no dirían nada. Cazó dos reales a 320 px.
 - **La firma es la clave de depuración del PC del autor**, la misma que mtglifecounter (huella
   SHA-256 `e451460b…b889`). Con otra, Android no deja actualizar encima.
-- **La publicación en GitHub se deja para el final** (lo pidió el usuario: primero probarla en
-  su móvil). Falta `.github/workflows/publicar.yml` (copiar el de mtglifecounter, solo el job de
-  la APK, con el fichero `AppRol.apk`) y el secreto `ANDROID_KEYSTORE_BASE64` en el
-  repositorio. **No hacer commit ni push sin que lo pida.**
+- **Publicación automática** (`.github/workflows/publicar.yml`, 2026-12-10): cada push a
+  `main` pasa los tests, fabrica `AppRol.apk` firmada con la clave del PC (secreto
+  `ANDROID_KEYSTORE_BASE64`, que pone el usuario en Settings → Secrets and variables →
+  Actions), comprueba la huella y crea la release `v<versión>-<número>`; la app la ve en
+  Ajustes y se actualiza. **El número es commits + 100** (antes se instalaron a mano hasta la
+  23): no bajar nunca ese 100. Las instalaciones por adb deben llevar un número mayor que la
+  última release, o la app avisará de una «nueva» que es más vieja.
+  **No hacer commit ni push sin que lo pida**: subir a `main` es publicar.
 - Se prueba en el móvil del usuario por **depuración inalámbrica** (adb pair, adb connect) e
   instalando con adb install -r.
 - **Los datos se guardan con las columnas de la hoja** (`PERSONAJES`, `OBJETOS`, `DINERO`…): así
@@ -257,6 +268,133 @@ Pixel (build 9), donde se ve con su partida real.
 Pendiente de respuesta del usuario: si quiere un botón de
 micrófono propio para dictar notas (el del teclado de Android ya vale hoy).
 
-Siguiente: lo que diga el usuario al ver la fase 3. Pendientes menores: icono de la app, teñir
-la barra de navegación de Android, usar iconos de rol también en los tipos de objeto (siguen
-siendo de Material). Nada subido a GitHub todavía.
+**Fases 5 y 6 hechas** (2026-12-10; el usuario pidió empezar por ellas, el micrófono se
+analiza después y la publicación automática al final):
+- **Importar del PDF** (botón del PDF en la cabecera de la Ficha): mismo lector y mismas
+  reglas que la web (`MAPA_PDF`, `partirRasgos`, `partirCompetencias`, `NIVEL_CASILLA`,
+  parecido de nombres, lo de mano gana y se coloca donde diga el PDF). Además lee cadenas en
+  hexadecimal y separa los flujos de objetos (`/ObjStm`) comprimidos, que la web no hacía.
+  Probado con PDF fabricados en el test, **NO con la hoja real del usuario** (no está en el PC).
+- **Copia en Google Drive** (Ajustes): el usuario eligió la automática con su cuenta (frente a
+  un botón manual o fiarse de la copia oculta de Android). Solo pide `drive.file` con
+  `google_sign_in` 7 (solo autorización, sin `serverClientId`): no hace falta ninguna clave en
+  la app, pero **sí el registro en Google Cloud** (cliente Android con el paquete y la SHA-1
+  `31:48:A5:…:0E:9D`), siguiendo `docs/DRIVE.md`. **Hecho y FUNCIONANDO** en su móvil
+  (primera copia subida y listada). El proyecto de Google Cloud se queda «En
+  prueba» con él como usuario de prueba: para «Publicar» Google pide página principal y
+  política de privacidad (URL públicas). **Pendiente para la fase de GitHub**: crear esas dos
+  páginas, ponerlas en «Información de la marca» y publicar; si no, el permiso caduca cada 7
+  días y hay que volver a pulsar «Conectar». En el navegador la sección no sale.
+- 152 tests. Instalada en su Pixel (build 17).
+
+**Exportar a PDF** (2026-12-10; el usuario vio las dos opciones montadas y **se queda con las
+dos**): botón del PDF de la Ficha → menú con «Ficha ilustrada», «Rellenar la hoja
+oficial» e «Importar de la hoja».
+- La hoja del usuario es `hojapersonaje_edit 4.5.pdf` (la dejó en `C:\git\imagenes-avisos`;
+  copia privada en `datos-reales/hoja.pdf`). **Va cifrada** (AES-128, sin contraseña de
+  apertura) y **usa los nombres de la hoja oficial inglesa de 2014**, no los de la web: XP,
+  Initiative, HPCurrent, «Spells 1014», «SlotsTotal 19»… Sin descifrar, el importador no leía
+  NADA. Ahora el importador y el relleno entienden las dos familias.
+- Los conjuros de la 4.5 se colocan por posición (caja de nivel encima, misma columna): salen
+  exactamente los bloques de la web (8, 12, 13, 13, 13, 9, 9, 9, 7, 7) y 92 casillas de
+  «preparado». Ida y vuelta probada: rellenar la hoja con Mamacita y volver a importarla da
+  sus 17 conjuros y sus espacios.
+- La hoja en blanco NO va en la app ni en el repositorio (no es nuestra): el usuario la elige
+  una vez en el móvil y se guarda (`hoja-en-blanco.pdf` en los documentos de la app).
+- En la hoja, «Espacios gastados» lleva los gastados; las salvaciones y habilidades llevan el
+  extra entre paréntesis («+6 (+1)»), que es lo que cabe.
+- Las capturas se sacan con el lector de PDF de Windows (script `pdf2png.ps1`, WinRT
+  `Windows.Data.Pdf`); Chrome sin ventana no dibuja PDF.
+- 156 tests. **Instalada en su Pixel (build 18).**
+- Su hoja RELLENA real (copia privada en `datos-reales/`, que no se sube) se importa entera:
+  ficha, conjuros y espacios.
+
+**La ficha ya CALCULA** (2026-12-10, lo pidió el usuario: «lo suyo es que sea de verdad como
+la ficha oficial»). Cambia la regla de la web «la ficha no calcula nada». `lib/datos/reglas.dart`
+(tests en `test/reglas_test.dart`): modificador, competencia por nivel (de «Clase y nivel»),
+salvaciones y habilidades (competente / pericia ×2), iniciativa, percepción pasiva, CD y ataque
+de conjuros (de «Aptitud mágica»). Los datos se siguen guardando como TEXTO con las columnas de
+la hoja: «+6 · competente;+1 capa», más las palabras «pericia» y «fijo» (fijado a mano: manda
+lo escrito). Los extras se suman al tirar, no a la cuenta. Si lo escrito no cuadra con la cuenta
+se AVISA («En la ficha pone +4» / «La cuenta da 6»), no se cambia solo.
+- Las 6 salvaciones y las 18 habilidades salen SIEMPRE (orden de la hoja española); la Magia
+  de Combate son cuatro casillas fijas. Un personaje nuevo sale con la hoja entera en blanco.
+- Las cuentas de Mamacita cuadran con su hoja (ningún aviso). Capturas en
+  `docs/maquetas/ficha-nueva/`. **Instalada en su Pixel (build 19).** Falta (si lo quiere):
+  asistente para crear personaje desde cero.
+
+**Compendio hecho (parte 1 de 3, 2026-12-10)**: `datos/compendio/Grimorio-compendio-SRD5.1.xlsx`
+(37 armas, 13 armaduras, 319 conjuros, 317 criaturas, 946 acciones; pestañas LEEME con la
+atribución CC-BY y REVISAR). Sale del SRD 5.1 OFICIAL en español (reglas de 2014: en las de 2024
+«Conjurar animales» ya no trae bestias) cruzado con 5e-bits (inglés 2014): 294 de 308 criaturas
+cuadran. Cómo rehacerlo: `tool/compendio/LEEME.md`. CONJUROS lleva las mismas columnas que el
+CATALOGO de la web. «InvocableCon» dice qué conjuro trae cada criatura.
+Parte 2: el usuario la sube a Drive como hoja pública y la app la lee (publicar en la web).
+Parte 3, lo pidió así: **una sección nueva en el menú, como un catálogo**, desde la que se
+AÑADE a la ficha del personaje respetando restricciones (conjuros de su clase/nivel, armas
+según competencia, criaturas según el conjuro y el ND). Enseñarle opciones con capturas.
+
+**Contexto de la hoja de datos**: una hoja de Google PÚBLICA con datos oficiales del
+SRD 5.1 en español (CC-BY-4.0; PDF oficial en media.wizards.com/2023/downloads/dnd/
+SRD_CC_v5.1_ES.pdf) + lo que él añada (columna «Fuente»), estructurada para que la app tire
+dados: ARMAS, ARMADURAS, CONJUROS, CRIATURAS y ACCIONES. «Invocaciones» = **los animales y
+criaturas que se invocan con magia** (Conjurar animales, Encontrar familiar…), no las del
+brujo. Lo de libros no libres (Xanathar, Tasha…) NO puede ir en la hoja pública.
+
+**Compendio en la app (parte 3 montada, 2026-12-10, pendiente de que el usuario la vea)**:
+sexta sección del menú «Compendio» (icono `lorc-evil-book`), ANTES de Dados (Dados sigue la
+última: ahora es la 5; `?p=4` abre el Compendio y `?p=5` Dados en `tool/servir.js`). Los rótulos
+de la barra van en `FittedBox` para que quepan seis a 320 px.
+- Los datos van DENTRO de la app (`assets/compendio/srd51.json`, CC-BY): funciona sin conexión.
+  `lib/datos/compendio.dart` (modelo + `Perfil` con las restricciones), `lib/compendio_page.dart`.
+- Pestañas Criaturas / Conjuros / Armas / Armaduras, buscador y filtros («Las que invoca», «De
+  Bardo», niveles, categorías). Ficha de bestiario con botones de ataque y daño (saltan a Dados).
+- Añadir comprueba y AVISA (no bloquea: «… igualmente»): conjuro de su clase y de nivel ≤ el
+  que lanza (sus espacios; si no tiene, la tabla de su clase); arma/armadura según
+  «Competencias e idiomas» («simples» = «sencillas»); el arma va a la mochila con el bonus
+  calculado como en la hoja («+6 1d8+3») para que salgan Atacar/Daño; invocar exige tener el
+  conjuro. Las invocaciones se guardan en la pestaña INVOCACIONES (ID, Personaje, Criatura,
+  Conjuro, PG, PGMax) y salen arriba en Criaturas con − / + y sus ataques.
+- Mamacita tiene Conjurar animales: le sale el lobo como invocable. Capturas en
+  `docs/maquetas/compendio/`. 167 tests (`test/compendio_test.dart`). Instalado en su Pixel (build 20).
+
+**Temas: 14** (2026-12-10). El usuario pidió quitar la división «de color» / «de clase» y que
+los temas no cambien solo colores y fondos «sino las cajas, las esquinas, los detalles»:
+Pergamino, Grimorio y DOCE de clase (`temasDeClase`, ids k1…k12; `Estilo.clase` = la clase como
+en la hoja). Los de color que gustaron se quedaron en su clase (Rosal → Bardo, Aquelarre →
+Brujo, Amatista → Hechicero, Lavanda → Mago; `temasAntiguos` traduce lo ya elegido). Seis
+claros y seis oscuros. Cada tema de clase lleva:
+- **Colores**: `Estilo.tenido` gira la gama de uno de los tres de siempre (`matrizDeTinte`);
+  `conTinte` tiñe los dibujos que no cambian (emblemas, sellos, cinta, escudo, medallones…),
+  pintados con los colores del tema ORIGEN (`Estilo.origen`) para no teñir dos veces.
+- **Fondo** (`lib/fondo_clases.dart`): motivos propios (zarpazos, pentagramas, ojo del pacto,
+  rayos, enredaderas, curvas de nivel y huellas, remaches, escamas y ascuas, carta de
+  estrellas, ensō y bambú, sol heráldico, luna y tejados) y su emblema grande abajo.
+- **Cajas** (`lib/cajas_clases.dart`): `contornoDeClase` da la silueta de tarjetas, botones y
+  pestañas (bordes de hacha, esquinas de teatro, muescas, arco de vitral, hoja, mapa doblado,
+  placa octogonal, garras, esquinas redondas, caja sencilla, escudo, esquinas cortadas) y
+  `_esquinas` sus adornos (flejes con clavos, rizos, ojos y runas, sol y cruces, ramitas,
+  brújula, remaches, llamitas, estrellas, pincelada y sello rojo, cruces patadas, dagas).
+- El **separador** lleva su emblema y la **barra** una cenefa con él.
+En Ajustes: «Como el móvil», «Según el personaje» (`segunPersonaje`: el de la clase del
+personaje elegido; `main.dart` escucha también la partida) y los 14 en MINIATURA, dos por fila
+(`lib/tema_miniatura.dart`: una pantallita con fondo, cabecera, chapas, tarjetas y barra del
+tema; lo pidió el usuario para ver cómo queda antes de elegir). `?e=k1…k12` en el navegador. Capturas en `docs/maquetas/temas/`.
+
+**Mejoras de diseño** (2026-12-10, las siete que propuso Claude, aprobadas): el «+» se esconde
+al bajar (`EscondeAlBajar` en Inicio, `BotonAnadir` lo pregunta); CA y CD como suma grande +
+lo escrito pequeño (`numeroConExtras`); el Compendio se llama «Libro» en la barra; «Preparados»
+solo si la clase prepara (clérigo, druida, mago, paladín) o ya hay alguno; pantallas vacías
+con `Vacio` (emblema, frase y botón); la invocada lleva la CA junto a los PG.
+
+**Enlazar conjuros con el compendio** (lo pidió para Mamacita): en Libro → Conjuros, si alguno
+de sus conjuros está en el SRD sale «Enlazar sus conjuros»; enseña la lista y los cambia por
+la versión oficial (se queda con «preparado» y sus etiquetas). `enlacesDeConjuros` (nombre ES
+o EN exacto; si no, parecido ≥ 0,6 y MISMO nivel: si no, «Tronada» acababa en «Ola
+atronadora») y `Partida.enlazarConjuros`. Con su personaje real se enlazan casi todos; los que no están en
+el SRD libre se quedan como están. Filtro «Los que tiene». **El enlace lo hace el usuario
+en su móvil** (no se tocan sus datos desde el PC). Instalado en su Pixel (build 21). Con los 14 temas y sus miniaturas: 193 tests, build 23.
+
+Siguiente: lo que diga el usuario del Compendio; que la app lea además su hoja de Drive (otra
+«Fuente»); luego el micrófono. Pendientes menores: teñir la barra de navegación de Android, citar el dibujo
+del icono (sello) en «Acerca de», sonido de los dados.

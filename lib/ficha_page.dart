@@ -5,9 +5,11 @@ import 'cabecera.dart';
 import 'dados/tirada.dart';
 import 'datos/modelo.dart';
 import 'datos/partida.dart';
+import 'datos/reglas.dart';
 import 'estilo.dart';
 import 'ficha_adornos.dart';
 import 'ficha_cabecera.dart';
+import 'ficha_exportar.dart';
 import 'iconos.dart';
 import 'piezas.dart';
 import 'tirar.dart';
@@ -44,6 +46,14 @@ const _fijosDeCombate = [
   pgTemporales,
   exitosMuerte,
   fallosMuerte,
+];
+
+/// Las casillas fijas de la magia (como en la hoja oficial).
+const _fijosDeMagia = [
+  'Clase lanzadora',
+  'Aptitud mágica',
+  'CD de salvación de conjuros',
+  'Bonificador de ataque de conjuro',
 ];
 
 /// Los bloques que ya tienen su sitio: el resto sale en «Rasgos».
@@ -121,7 +131,18 @@ class _FichaPageState extends State<FichaPage> {
               CabeceraPersonaje(
                 partida: partida,
                 personaje: p,
-                acciones: [widget.engranaje],
+                acciones: [
+                  IconButton(
+                    tooltip: 'Ficha en PDF',
+                    onPressed: () => menuPdf(context, partida, p),
+                    icon: Icon(
+                      Icons.picture_as_pdf_outlined,
+                      color: e.suave,
+                      size: 26,
+                    ),
+                  ),
+                  widget.engranaje,
+                ],
               ),
               const SizedBox(height: 10),
               Row(
@@ -185,8 +206,9 @@ class _FichaPageState extends State<FichaPage> {
     return [
       if (filas.isEmpty) ...[
         Text(
-          'Su ficha está en blanco. Toca cualquier casilla para rellenarla, '
-          'o añade datos con el botón de abajo.',
+          'Su ficha está en blanco. Si la tienes en la hoja rellenable en '
+          'PDF, tráela con el botón del PDF de arriba. Si no, toca cualquier '
+          'casilla para rellenarla.',
           textAlign: TextAlign.center,
           style: e.texto(15.5, c: e.suave, fs: FontStyle.italic),
         ),
@@ -226,10 +248,61 @@ class _FichaPageState extends State<FichaPage> {
         const SizedBox(height: 10),
         _lista(e, p, 'Armadura y demás', resto),
       ],
-      if (bloque('Conjuros').isNotEmpty) ...[
-        const SizedBox(height: 10),
-        _lista(e, p, 'Magia', bloque('Conjuros')),
+      // La magia, como en la hoja oficial: cuatro casillas fijas, con la CD
+      // y el ataque calculados. Lo demás que hubiera apuntado, debajo.
+      const SizedBox(height: 10),
+      for (final fila in const [
+        ['Clase lanzadora', 'Aptitud mágica'],
+        ['CD de salvación de conjuros', 'Bonificador de ataque de conjuro'],
+      ]) ...[
+        Row(
+          children: [
+            Expanded(child: _caja(e, p, 'Conjuros', fila[0])),
+            const SizedBox(width: 8),
+            Expanded(child: _caja(e, p, 'Conjuros', fila[1])),
+          ],
+        ),
+        const SizedBox(height: 8),
       ],
+      if (bloque('Conjuros')
+          .where((f) => !_fijosDeMagia.contains(f.campo))
+          .isNotEmpty)
+        _lista(
+          e,
+          p,
+          'Más magia',
+          bloque('Conjuros')
+              .where((f) => !_fijosDeMagia.contains(f.campo))
+              .toList(),
+        ),
+    ];
+  }
+
+  /// «15+1 capa»: el 16 grande y «15 +1 capa» pequeño debajo.
+  List<Widget> _numeroDeEscudo(Estilo e, String valor) {
+    final n = numeroConExtras(valor);
+    if (n == null || n.extra.isEmpty) {
+      return [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            valor.isEmpty ? '—' : valor,
+            maxLines: 1,
+            style: e.titulo(valor.length > 3 ? 19 : 27),
+          ),
+        ),
+      ];
+    }
+    return [
+      Text('${n.total}', style: e.titulo(27)),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '${n.base} ${n.extra}',
+          maxLines: 1,
+          style: e.texto(12, c: e.suave, fs: FontStyle.italic),
+        ),
+      ),
     ];
   }
 
@@ -248,14 +321,7 @@ class _FichaPageState extends State<FichaPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    valor.isEmpty ? '—' : valor,
-                    maxLines: 1,
-                    style: e.titulo(valor.length > 3 ? 19 : 27),
-                  ),
-                ),
+                ..._numeroDeEscudo(e, valor),
                 Text('CA', style: e.titulo(10.5, c: e.suave)),
               ],
             ),
@@ -341,14 +407,14 @@ class _FichaPageState extends State<FichaPage> {
 
   /// Tirar un d20 con lo que tenga escrito una salvación o una habilidad:
   /// el número grande más lo que sumen los extras («+6» y «+1 capa» → +7).
-  Future<void> _tirarDado(String que, String valor) async {
-    final t = partirTirada(valor);
+  Future<void> _tirarDado(Tirada t) async {
+    final v = t.valor;
     final tirada = await elegirTirada(
       context,
-      que: que,
-      mod: Partida.numeroDe(t.mod) + sumaDeExtras(t.extra),
+      que: sinAtributo(t.nombre),
+      mod: (v ?? 0) + sumaDeExtras(t.extra),
       detalle: [
-        if (t.mod.isNotEmpty) t.mod,
+        if (v != null) conSigno(v),
         if (t.extra.isNotEmpty) t.extra,
       ].join(' · '),
     );
@@ -429,8 +495,22 @@ class _FichaPageState extends State<FichaPage> {
 
   /// Una casilla: el valor grande y debajo cómo se llama.
   Widget _caja(Estilo e, Personaje p, String bloque, String campo) {
-    final valor =
+    final escrito =
         partida.lineaFicha(p.nombre, campo, bloque: bloque)?.valor ?? '';
+    // Las casillas con cuenta (iniciativa, competencia, percepción pasiva):
+    // sin nada escrito, sale la cuenta; si lo escrito no cuadra, se avisa.
+    final cuenta = Reglas(partida, p.nombre).cuentaDe(campo);
+    final conSignoSiempre =
+        campo != 'Percepción pasiva' && campo != 'CD de salvación de conjuros';
+    final textoCuenta = cuenta == null
+        ? ''
+        : (conSignoSiempre ? conSigno(cuenta) : '$cuenta');
+    final valor = escrito.isEmpty ? textoCuenta : escrito;
+    final noCuadra =
+        cuenta != null &&
+        escrito.isNotEmpty &&
+        RegExp(r'^\s*[+\-−]?\d+\s*$').hasMatch(escrito) &&
+        Partida.numeroDe(escrito) != cuenta;
     return Semantics(
       button: true,
       label: '$campo: ${valor.isEmpty ? 'sin apuntar' : valor}',
@@ -458,9 +538,9 @@ class _FichaPageState extends State<FichaPage> {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      campo,
+                      noCuadra ? 'La cuenta da $textoCuenta' : campo,
                       maxLines: 1,
-                      style: e.titulo(9.5, c: e.suave),
+                      style: e.titulo(9.5, c: noCuadra ? e.acento : e.suave),
                     ),
                   ),
                 ],
@@ -603,30 +683,26 @@ class _FichaPageState extends State<FichaPage> {
     Personaje p,
     List<DatoFicha> Function(String) bloque,
   ) {
+    final reglas = Reglas(partida, p.nombre);
     final seis = _atributos.map(norm).toList();
     final otros = bloque('Atributos')
         .where((f) => !seis.contains(norm(f.campo)))
         .toList();
-    // Las salvaciones, en el orden de las características; las
-    // habilidades, por orden alfabético.
-    final salvaciones = bloque('Tiradas de salvación')
-      ..sort((a, b) {
-        int sitio(DatoFicha f) {
-          final i = seis.indexOf(norm(f.campo));
-          return i < 0 ? 99 : i;
-        }
-
-        return sitio(a).compareTo(sitio(b));
-      });
-    final habilidades = bloque('Habilidades')
-      ..sort(
-        (a, b) =>
-            norm(sinAtributo(a.campo)).compareTo(norm(sinAtributo(b.campo))),
-      );
+    // Las 18 de la hoja siempre; las que se hayan apuntado con otro nombre,
+    // al final.
+    final claves = habilidadesDeLaHoja.map((h) => claveHabilidad(h.$1)).toSet();
+    final sueltas = bloque('Habilidades')
+        .where((f) => !claves.contains(claveHabilidad(f.campo)))
+        .toList();
     Widget medallon(String campo) {
       final valor =
           partida.lineaFicha(p.nombre, campo, bloque: 'Atributos')?.valor ?? '';
-      final (grande, chico) = partirAtributo(valor);
+      final puntos = reglas.puntuacion(campo);
+      final mod = reglas.mod(campo);
+      // Con puntuación, el modificador sale de la cuenta; si no, lo escrito.
+      final (grande, chico) = mod == null
+          ? partirAtributo(valor)
+          : (conSigno(mod), '$puntos');
       return Expanded(
         child: Semantics(
           button: true,
@@ -665,92 +741,106 @@ class _FichaPageState extends State<FichaPage> {
         _lista(e, p, 'Más atributos', otros),
       ],
       const SizedBox(height: 10),
-      if (salvaciones.isNotEmpty) ...[
-        _tiradas(e, p, 'Tiradas de salvación', salvaciones),
+      _tiradas(e, p, 'Tiradas de salvación', [
+        for (final (c, _) in caracteristicas) reglas.salvacion(c),
+      ]),
+      const SizedBox(height: 10),
+      _tiradas(e, p, 'Habilidades', [
+        for (final (h, _) in habilidadesDeLaHoja) reglas.habilidad(h),
+      ]),
+      if (sueltas.isNotEmpty) ...[
         const SizedBox(height: 10),
+        _lista(e, p, 'Otras habilidades', sueltas),
       ],
-      if (habilidades.isNotEmpty) _tiradas(e, p, 'Habilidades', habilidades),
-      if (salvaciones.isEmpty && habilidades.isEmpty)
-        Text(
-          'Sin tiradas de salvación ni habilidades apuntadas. Se añaden con '
-          'el botón de abajo.',
-          textAlign: TextAlign.center,
-          style: e.texto(15.5, c: e.suave, fs: FontStyle.italic),
-        ),
+      const SizedBox(height: 8),
+      Text(
+        reglas.competencia == null
+            ? 'Pon el nivel en «Clase y nivel» (Perfil) para que las '
+                  'cuentas sumen la competencia.'
+            : 'Las cuentas: modificador de la característica + competencia '
+                  '(${conSigno(reglas.competencia!)}) si está marcada, el doble '
+                  'con pericia. Lo rojo se suma aparte al tirar.',
+        textAlign: TextAlign.center,
+        style: e.texto(14, c: e.suave, fs: FontStyle.italic),
+      ),
     ];
   }
 
-  /// Salvaciones o habilidades: el rombo lleno marca en las que es
-  /// competente (lo pone el propio texto) y el valor va tal cual.
-  Widget _tiradas(
-    Estilo e,
-    Personaje p,
-    String titulo,
-    List<DatoFicha> filas,
-  ) => Marco(
-    e,
-    padding: const EdgeInsets.fromLTRB(13, 12, 13, 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(titulo, style: e.titulo(13.5)),
-        const SizedBox(height: 6),
-        for (final f in filas)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _editar(p, linea: f),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: e.borde.withValues(alpha: 0.28)),
-                ),
-              ),
-              child: Row(
-                children: [
-                  ..._tirada(e, f),
-                  if (widget.alTirar != null)
-                    Semantics(
-                      button: true,
-                      label: 'Tirar ${f.campo}',
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _tirarDado(f.campo, f.valor),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(9, 2, 0, 2),
-                          child: IconoRol(
-                            'delapouite-rolling-dices',
-                            color: e.acento,
-                            size: 24,
+  Widget _tiradas(Estilo e, Personaje p, String titulo, List<Tirada> filas) =>
+      Marco(
+        e,
+        padding: const EdgeInsets.fromLTRB(13, 12, 13, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(titulo, style: e.titulo(13.5)),
+            const SizedBox(height: 6),
+            for (final t in filas)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _editarTirada(p, titulo, t),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: e.borde.withValues(alpha: 0.28)),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      ..._tirada(e, t),
+                      if (widget.alTirar != null)
+                        Semantics(
+                          button: true,
+                          label: 'Tirar ${t.nombre}',
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => _tirarDado(t),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(9, 2, 0, 2),
+                              child: IconoRol(
+                                'delapouite-rolling-dices',
+                                color: e.acento,
+                                size: 24,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
-      ],
-    ),
-  );
+          ],
+        ),
+      );
 
   /// Una salvación o una habilidad, como en la hoja de papel: la casilla
-  /// de competencia, el modificador (lo que más se mira, grande), el nombre
-  /// y, aparte y de otro color, lo anotado a mano («+1 capa»).
-  List<Widget> _tirada(Estilo e, DatoFicha f) {
-    final t = partirTirada(f.valor);
-    final atributo = RegExp(r'\s*\(([^()]*)\)\s*$').firstMatch(f.campo);
+  /// de competencia (con pericia, doble), el modificador de la cuenta
+  /// (grande), el nombre y, aparte y de otro color, lo anotado a mano
+  /// («+1 capa»). Si lo apuntado no cuadra con la cuenta, se avisa.
+  List<Widget> _tirada(Estilo e, Tirada t) {
+    final atributo = RegExp(r'\s*\(([^()]*)\)\s*$').firstMatch(t.nombre);
+    final corto = caracteristicas
+        .where((c) => c.$1 == t.caracteristica)
+        .firstOrNull
+        ?.$2;
+    final v = t.valor;
     return [
-      // La casilla: marcada si es competente.
+      // La casilla: marcada si es competente; con pericia, con un aro.
       Container(
         width: 15,
         height: 15,
         decoration: BoxDecoration(
-          border: Border.all(color: e.tinta, width: 1.4),
+          border: Border.all(
+            color: t.pericia ? e.acento : e.tinta,
+            width: t.pericia ? 2.2 : 1.4,
+          ),
           borderRadius: BorderRadius.circular(2),
         ),
         padding: const EdgeInsets.all(2.6),
-        child: t.competente ? ColoredBox(color: e.tinta) : null,
+        child: t.competente
+            ? ColoredBox(color: t.pericia ? e.acento : e.tinta)
+            : null,
       ),
       const SizedBox(width: 8),
       Container(
@@ -762,7 +852,7 @@ class _FichaPageState extends State<FichaPage> {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            t.mod.isEmpty ? '—' : t.mod,
+            v == null ? '—' : conSigno(v),
             maxLines: 1,
             style: e.titulo(19, w: FontWeight.w900),
           ),
@@ -770,17 +860,38 @@ class _FichaPageState extends State<FichaPage> {
       ),
       const SizedBox(width: 9),
       Expanded(
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: sinAtributo(f.campo), style: e.texto(16)),
-              if (atributo != null)
-                TextSpan(
-                  text: ' (${atributo.group(1)})',
-                  style: e.texto(13.5, c: e.suave),
-                ),
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: sinAtributo(t.nombre), style: e.texto(16)),
+                  if (atributo != null ||
+                      (corto != null && t.nombre == t.caracteristica))
+                    TextSpan(
+                      text: atributo != null ? ' (${atributo.group(1)})' : '',
+                      style: e.texto(13.5, c: e.suave),
+                    ),
+                  if (t.pericia)
+                    TextSpan(
+                      text: '  pericia',
+                      style: e.texto(13, c: e.acento, fs: FontStyle.italic),
+                    ),
+                  if (t.fija)
+                    TextSpan(
+                      text: '  a mano',
+                      style: e.texto(13, c: e.suave, fs: FontStyle.italic),
+                    ),
+                ],
+              ),
+            ),
+            if (t.noCuadra)
+              Text(
+                'En la ficha pone ${t.escrito}',
+                style: e.texto(13, c: e.acento, fs: FontStyle.italic),
+              ),
+          ],
         ),
       ),
       if (t.extra.isNotEmpty) ...[
@@ -796,6 +907,20 @@ class _FichaPageState extends State<FichaPage> {
       ],
     ];
   }
+
+  /// Cambiar una salvación o habilidad: competencia, pericia, extras y,
+  /// si se quiere, fijar el número a mano.
+  Future<void> _editarTirada(Personaje p, String bloque, Tirada t) =>
+      hoja<void>(
+        context,
+        titulo: sinAtributo(t.nombre),
+        builder: (context) => _FormTirada(
+          partida: partida,
+          personaje: p.nombre,
+          bloque: bloque,
+          tirada: t,
+        ),
+      );
 
   // --- Perfil y rasgos ------------------------------------------------------
 
@@ -1122,3 +1247,129 @@ class _FormDatoState extends State<_FormDato> {
     );
   }
 }
+
+/// Cambiar una salvación o habilidad: sin competencia, competente o con
+/// pericia; los extras que se suman aparte («+1 capa»); y, si hace falta,
+/// fijar el número a mano (entonces manda lo escrito, no la cuenta).
+class _FormTirada extends StatefulWidget {
+  const _FormTirada({
+    required this.partida,
+    required this.personaje,
+    required this.bloque,
+    required this.tirada,
+  });
+
+  final Partida partida;
+  final String personaje;
+  final String bloque;
+  final Tirada tirada;
+
+  @override
+  State<_FormTirada> createState() => _FormTiradaState();
+}
+
+class _FormTiradaState extends State<_FormTirada> {
+  late int _nivel; // 0 nada, 1 competente, 2 pericia
+  late bool _fija;
+  late final TextEditingController _extra;
+  late final TextEditingController _mano;
+
+  Tirada get t => widget.tirada;
+
+  @override
+  void initState() {
+    super.initState();
+    _nivel = t.pericia ? 2 : (t.competente ? 1 : 0);
+    _fija = t.fija;
+    _extra = TextEditingController(text: t.extra);
+    _mano = TextEditingController(
+      text: t.valor == null ? '' : conSigno(t.valor!),
+    );
+  }
+
+  @override
+  void dispose() {
+    _extra.dispose();
+    _mano.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = Tema.of(context);
+    final reglas = Reglas(widget.partida, widget.personaje);
+    final mod = reglas.mod(t.caracteristica);
+    final comp = reglas.competencia;
+    final cuenta = mod == null ? null : mod + (comp ?? 0) * _nivel;
+    final explicacion = mod == null
+        ? 'Falta la puntuación de ${t.caracteristica}: apúntala en su '
+              'medallón y la cuenta saldrá sola.'
+        : _cuentaEnTexto([
+            '${t.caracteristica} ${conSigno(mod)}',
+            if (_nivel > 0)
+              '${_nivel == 2 ? 'competencia ×2' : 'competencia'} '
+                  '${comp == null ? '(sin nivel)' : conSigno(comp * _nivel)}',
+          ], cuenta!);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(explicacion, style: e.texto(16.5)),
+        const SizedBox(height: 12),
+        Opciones<int>(
+          valores: const {0: 'Sin competencia', 1: 'Competente', 2: 'Pericia'},
+          elegido: _nivel,
+          alElegir: (v) => setState(() => _nivel = v),
+        ),
+        const SizedBox(height: 12),
+        Campo('Extras (se suman al tirar)', _extra, pista: '+1 capa'),
+        const SizedBox(height: 10),
+        Interruptor(
+          'Fijar el número a mano',
+          _fija,
+          (v) => setState(() => _fija = v),
+          detalle:
+              'Para cuando la cuenta no sirve. Entonces manda lo que '
+              'escribas.',
+        ),
+        if (_fija) ...[
+          const SizedBox(height: 8),
+          Campo('Número', _mano, pista: '+5'),
+        ],
+        const SizedBox(height: 16),
+        Boton(
+          'Guardar',
+          on: true,
+          alTocar: () {
+            final fijo = _fija
+                ? Partida.numeroDe(_mano.text)
+                : (cuenta ??
+                      (t.escrito.isEmpty ? null : Partida.numeroDe(t.escrito)));
+            final nueva = Tirada(
+              nombre: t.nombre,
+              caracteristica: t.caracteristica,
+              competente: _nivel >= 1,
+              pericia: _nivel == 2,
+              fija: _fija,
+              extra: _extra.text.trim(),
+              escrito: '',
+              calculado: fijo,
+              linea: t.linea,
+            );
+            widget.partida.ponerDato(
+              widget.personaje,
+              widget.bloque,
+              t.linea?.campo ?? t.nombre,
+              nueva.texto(valor: fijo),
+              linea: t.linea,
+            );
+            Navigator.of(context).pop();
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// «Destreza +3 + competencia +3 = +6».
+String _cuentaEnTexto(List<String> partes, int total) =>
+    '${partes.join(' + ')} = ${conSigno(total)}';

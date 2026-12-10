@@ -1,0 +1,116 @@
+# Publica una versión nueva de la app en cada push a main: pasa los tests,
+# fabrica la APK firmada y la sube como release de GitHub. La app la ve sola
+# (lib/updater.dart lee la última release) y avisa en Ajustes de que hay
+# versión nueva para instalarla. Copiado de mtglifecounter (solo la APK).
+#
+# Una vez: el secreto ANDROID_KEYSTORE_BASE64 en Settings → Secrets and
+# variables → Actions, con la clave de firma del PC (ver CLAUDE.md).
+name: Publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Si llegan dos push seguidos, se publica solo el último.
+concurrency:
+  group: publicar
+  cancel-in-progress: true
+
+jobs:
+  # Si los tests fallan no se publica nada y se queda la versión anterior.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - run: flutter test --reporter github
+
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # para crear la release
+    steps:
+      # Con toda la historia, para contar los commits (número de compilación).
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.9
+          channel: stable
+          cache: true
+
+      # La app se firma con la clave de depuración del PC del autor, la misma
+      # que llevan las APK ya instaladas: sin ella, Android no deja actualizar.
+      # build.gradle.kts la lee de ANDROID_KEYSTORE_PATH.
+      - name: Clave de firma
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64 (ver CLAUDE.md)"
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/firma.keystore"
+          keytool -list -keystore "$RUNNER_TEMP/firma.keystore" -storepass android > /dev/null \
+            || { echo "::error::El secreto ANDROID_KEYSTORE_BASE64 no es una clave válida"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/firma.keystore" >> "$GITHUB_ENV"
+
+      # El nombre sale de pubspec.yaml; el número de compilación es el de
+      # commits MÁS 100: solo sube, y la app lo compara para avisar. Los 100
+      # son porque antes de publicar en GitHub se instalaron a mano versiones
+      # hasta la 23 (con menos, ni avisaría ni Android dejaría instalarla).
+      - name: Versión
+        id: version
+        run: |
+          echo "name=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)" >> "$GITHUB_OUTPUT"
+          echo "build=$(( $(git rev-list --count HEAD) + 100 ))" >> "$GITHUB_OUTPUT"
+
+      - run: flutter build apk --release --build-number ${{ steps.version.outputs.build }}
+
+      - run: cp build/app/outputs/flutter-apk/app-release.apk AppRol.apk
+
+      # Antes de publicar, que la firma sea la de siempre: con otra, los
+      # móviles no podrían actualizar. Es la huella del certificado, no la
+      # clave: no es secreta.
+      - name: Comprobar la firma
+        env:
+          FIRMA_SHA256: e451460b443c697be7cc58b517adff9dd7ed941b0b6d9c28040258e8cee5b889
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          firma=$("$apksigner" verify --print-certs AppRol.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Firma de la APK: $firma"
+          if [ "$firma" != "$FIRMA_SHA256" ]; then
+            echo "::error::La APK no lleva la firma de siempre ($firma): no se publica"
+            exit 1
+          fi
+
+      # La etiqueta acaba en el número de compilación: la app lo lee de ahí.
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.version.outputs.name }}-${{ steps.version.outputs.build }}
+          name: ${{ steps.version.outputs.name }} (${{ steps.version.outputs.build }})
+          target_commitish: ${{ github.sha }}
+          body: ${{ github.event.head_commit.message }}
+          files: AppRol.apk
+          make_latest: true

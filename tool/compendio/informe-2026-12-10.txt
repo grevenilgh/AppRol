@@ -1,0 +1,27 @@
+CRIATURAS: 294 cuadran, 14 con diferencias, 9 sin pareja (de 317; inglés 334)
+Aboleth / Aboleth: dados que no salen {'1d12': 1}
+Deva / Deva: bonificadores {} vs {'8': 1}
+Basilisco / Basilisk: CA 15 vs ['12']
+Dragón de bronce adulto / Adult Bronze Dragon: bonificadores {'12': 2} vs {'12': 3}
+Duende / Sprite: bonificadores {'6': 1} vs {'2': 1, '6': 1}
+Ginoesfinge / Gynosphinx: bonificadores {'8': 1} vs {'9': 1}
+Kraken / Kraken: bonificadores {'17': 2} vs {'7': 2}
+SIN PAREJA (3): Hombre jabalí
+SIN PAREJA (3): Hombre lobo
+SIN PAREJA (3): Hombre oso
+SIN PAREJA (3): Hombre rata
+SIN PAREJA (3): Hombre tigre
+SIN PAREJA (3): Vampiro
+Araña / Spider: dados que no salen {'1': 1}
+Cocodrilo gigante / Giant Crocodile: dados que no salen {'2d8+5': 1}
+SIN PAREJA (5): Enjambre de insectos
+Escorpión / Scorpion: dados que no salen {'1': 1}
+Pulpo / Octopus: bonificadores {'4': 1} vs {'4': 1, '0': 1}
+SIN PAREJA (2): Rata gigante
+Serpiente venenosa / Poisonous Snake: dados que no salen {'1': 1}
+Serpiente voladora / Flying Snake: dados que no salen {'1': 1}
+Asesino / Assassin: dados que no salen {'7d6': 2}
+SIN PAREJA (0): Sectario fanático
+Conjuros de invocar: Conjurar animales (sí), Encontrar familiar (sí), Conjurar elementales menores (sí), Conjurar seres del bosque (sí), Conjurar elemental (sí), Conjurar feérico (sí), Conjurar celestial (sí)
+Invocables: 105
+CONJUROS: 169 de 319 con nombre inglés seguro (inglés 319)

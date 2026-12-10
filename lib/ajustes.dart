@@ -15,6 +15,9 @@ class Ajustes extends ChangeNotifier {
     _tema = ModoTema.values.where((m) => m.name == modo).firstOrNull ??
         ModoTema.sistema;
     _pantallaEncendida = _prefs.getBool(_kPantalla) ?? true;
+    _fijo = _prefs.getString(_kFijo);
+    // Los temas de color de antes se fueron a su clase.
+    if (temasAntiguos.containsKey(_fijo)) _fijo = temasAntiguos[_fijo];
     final tapete = _prefs.getString(_kTapete);
     _tapete = Tapete.values.where((t) => t.name == tapete).firstOrNull ??
         Tapete.roble;
@@ -25,6 +28,7 @@ class Ajustes extends ChangeNotifier {
       Ajustes(await SharedPreferences.getInstance());
 
   static const _kTema = 'tema';
+  static const _kFijo = 'tema_fijo';
   static const _kPantalla = 'pantalla_encendida';
   static const _kTapete = 'tapete';
   static const _kDado = 'dado';
@@ -32,6 +36,7 @@ class Ajustes extends ChangeNotifier {
   final SharedPreferences _prefs;
 
   late ModoTema _tema;
+  String? _fijo;
   late bool _pantallaEncendida;
   late Tapete _tapete;
   late ModeloDado _dado;
@@ -76,10 +81,38 @@ class Ajustes extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// El tema que toca, sabiendo si el móvil está en modo claro u oscuro.
-  Estilo estilo(Brightness delMovil) => switch (_tema) {
-    ModoTema.claro => pergamino,
-    ModoTema.oscuro => grimorio,
-    ModoTema.sistema => delMovil == Brightness.dark ? grimorio : pergamino,
-  };
+  /// El tema elegido a mano (su `id`), o null si sigue al móvil.
+  String? get temaFijo =>
+      _fijo ??
+      switch (_tema) {
+        ModoTema.claro => pergamino.id,
+        ModoTema.oscuro => grimorio.id,
+        ModoTema.sistema => null,
+      };
+
+  set temaFijo(String? id) {
+    _fijo = id;
+    _tema = ModoTema.sistema;
+    if (id == null) {
+      _prefs.remove(_kFijo);
+    } else {
+      _prefs.setString(_kFijo, id);
+    }
+    _prefs.setString(_kTema, ModoTema.sistema.name);
+    notifyListeners();
+  }
+
+  /// El tema que toca, sabiendo si el móvil está en modo claro u oscuro y,
+  /// para «Según el personaje», la [clase] del personaje elegido.
+  Estilo estilo(Brightness delMovil, {String? clase}) {
+    final fijo = temaFijo;
+    if (fijo == segunPersonaje) {
+      final t = clase == null ? null : temaDeClase(clase);
+      if (t != null) return t;
+    } else if (fijo != null) {
+      final t = temas.where((t) => t.id == fijo).firstOrNull;
+      if (t != null) return t;
+    }
+    return delMovil == Brightness.dark ? grimorio : pergamino;
+  }
 }

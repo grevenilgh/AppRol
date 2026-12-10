@@ -734,6 +734,17 @@ final _sumando = RegExp(r'([+\-−])\s*(\d+)(?![\d.,]*\d)(?!\s*d\d)');
 /// los números con su signo delante, y no los dados («+1d4» no es un +1).
 /// Es lo único que se suma en toda la ficha, y solo para proponer el
 /// modificador de la tirada, que se puede cambiar antes de tirar.
+/// Un número con extras detrás, como la CA o la CD de la hoja:
+/// «15+1 capa» → (total 16, base 15, extra «+1 capa»). Si no empieza por
+/// un número, null: se enseña tal cual.
+({int total, int base, String extra})? numeroConExtras(String texto) {
+  final m = RegExp(r'^\s*(\d+)\s*(.*)$').firstMatch(texto);
+  if (m == null) return null;
+  final base = int.parse(m.group(1)!);
+  final extra = m.group(2)!.trim();
+  return (total: base + sumaDeExtras(extra), base: base, extra: extra);
+}
+
 int sumaDeExtras(String extra) {
   var suma = 0;
   for (final m in _sumando.allMatches(extra)) {

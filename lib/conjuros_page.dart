@@ -4,6 +4,7 @@ import 'adornos.dart';
 import 'biblioteca_page.dart';
 import 'cabecera.dart';
 import 'conjuro_form.dart';
+import 'datos/compendio.dart' show Perfil;
 import 'datos/modelo.dart';
 import 'datos/partida.dart';
 import 'estilo.dart';
@@ -39,13 +40,19 @@ class Rombo extends StatelessWidget {
 }
 
 class _RomboPainter extends CustomPainter {
-  const _RomboPainter(this.e, this.lleno);
+  const _RomboPainter(this.tema, this.lleno);
 
-  final Estilo e;
+  final Estilo tema;
+
+  /// Sus colores sin teñir: el tinte se pone al final, una sola vez.
+  Estilo get e => tema.origen ?? tema;
   final bool lleno;
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) =>
+      conTinte(c, s, tema, () => _pintarSinTinte(c, s));
+
+  void _pintarSinTinte(Canvas c, Size s) {
     final o = s.center(Offset.zero);
     final r = s.width / 2 - 2;
     final forma = rombo(o, r);
@@ -85,7 +92,8 @@ class _RomboPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RomboPainter old) => old.e != e || old.lleno != lleno;
+  bool shouldRepaint(_RomboPainter old) =>
+      old.tema != tema || old.lleno != lleno;
 }
 
 /// La sección Conjuros: los espacios de conjuro arriba y sus conjuros
@@ -172,7 +180,16 @@ class _ConjurosPageState extends State<ConjurosPage>
           )
           .toList();
       final preparados = vistos.where((c) => c.preparado).length;
-      final lista = _soloPreparados
+      // Bardos, brujos, hechiceros… no preparan: la pestaña sobra. Sale si
+      // su clase prepara, si no se sabe su clase o si ya tiene alguno.
+      final clases = Perfil(partida, p.nombre).clases;
+      final prepara =
+          preparados > 0 ||
+          clases.isEmpty ||
+          clases.any(
+            (c) => const ['Clérigo', 'Druida', 'Mago', 'Paladín'].contains(c),
+          );
+      final lista = _soloPreparados && prepara
           ? vistos.where((c) => c.preparado).toList()
           : vistos;
       return Stack(
@@ -217,28 +234,30 @@ class _ConjurosPageState extends State<ConjurosPage>
                     ..._magia(e, p),
                     _espacios(e, p),
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Pestana(
-                            'Todos · ${vistos.length}',
-                            on: !_soloPreparados,
-                            alTocar: () =>
-                                setState(() => _soloPreparados = false),
+                    if (prepara) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Pestana(
+                              'Todos · ${vistos.length}',
+                              on: !_soloPreparados,
+                              alTocar: () =>
+                                  setState(() => _soloPreparados = false),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Pestana(
-                            'Preparados · $preparados',
-                            on: _soloPreparados,
-                            alTocar: () =>
-                                setState(() => _soloPreparados = true),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Pestana(
+                              'Preparados · $preparados',
+                              on: _soloPreparados,
+                              alTocar: () =>
+                                  setState(() => _soloPreparados = true),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     ..._conjuros(e, p, lista, suyos.isEmpty),
                   ],
                 ),
@@ -282,7 +301,7 @@ class _ConjurosPageState extends State<ConjurosPage>
                       text: '${corto(f.campo)}  ',
                       style: e.titulo(11, c: e.suave),
                     ),
-                    TextSpan(text: f.valor, style: e.titulo(14)),
+                    ..._valorConExtras(e, f.campo, f.valor),
                   ],
                 ),
               ),
@@ -290,6 +309,25 @@ class _ConjurosPageState extends State<ConjurosPage>
         ],
       ),
       const SizedBox(height: 10),
+    ];
+  }
+
+  /// La CD y el ataque como «15 (+1 laúd)»: la suma grande y el extra
+  /// aparte. Lo demás, tal cual.
+  List<TextSpan> _valorConExtras(Estilo e, String campo, String valor) {
+    final n = campo.startsWith('CD') || campo.startsWith('Bonificador')
+        ? numeroConExtras(valor.replaceFirst('+', ''))
+        : null;
+    if (n == null || n.extra.isEmpty) {
+      return [TextSpan(text: valor, style: e.titulo(14))];
+    }
+    final signo = campo.startsWith('Bonificador') ? '+' : '';
+    return [
+      TextSpan(text: '$signo${n.total}', style: e.titulo(14)),
+      TextSpan(
+        text: '  (${n.extra})',
+        style: e.texto(13, c: e.suave, fs: FontStyle.italic),
+      ),
     ];
   }
 
@@ -429,9 +467,7 @@ class _ConjurosPageState extends State<ConjurosPage>
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: Text('Nivel $nivel', style: e.titulo(14)),
-                    ),
+                    Expanded(child: Text('Nivel $nivel', style: e.titulo(14))),
                     Contador(
                       ahora[nivel] ?? 0,
                       (n) => partida.ponerRanuras(p.nombre, nivel, n),
@@ -461,6 +497,19 @@ class _ConjurosPageState extends State<ConjurosPage>
     List<Conjuro> lista,
     bool ninguno,
   ) {
+    if (lista.isEmpty && ninguno) {
+      return [
+        Vacio(
+          dibujo: 'lorc-fairy-wand',
+          titulo: 'Aún no tiene conjuros',
+          texto:
+              'Se apuntan a mano, o se sacan del Libro (el compendio '
+              'oficial) o de la biblioteca.',
+          boton: 'Añadir conjuro',
+          alTocar: () => _anadir(p),
+        ),
+      ];
+    }
     if (lista.isEmpty) {
       return [
         Padding(
@@ -478,9 +527,7 @@ class _ConjurosPageState extends State<ConjurosPage>
         ),
       ];
     }
-    final libres = {
-      for (final r in partida.ranurasDe(p.nombre)) r.nivel: r,
-    };
+    final libres = {for (final r in partida.ranurasDe(p.nombre)) r.nivel: r};
     return [
       for (var nivel = 0; nivel <= 9; nivel++)
         if (lista.any((c) => c.nivel == nivel)) ...[
@@ -592,7 +639,10 @@ class _ConjurosPageState extends State<ConjurosPage>
     if (!mounted) return;
     if (nivel != null) {
       _chispas(
-        partida.ranurasDe(c.personaje).where((r) => r.nivel == nivel).firstOrNull,
+        partida
+            .ranurasDe(c.personaje)
+            .where((r) => r.nivel == nivel)
+            .firstOrNull,
         conjuro: c.id,
       );
     }
@@ -774,7 +824,10 @@ class TarjetaConjuro extends StatelessWidget {
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$rotulo  ', style: e.titulo(11.5, c: e.suave)),
+            TextSpan(
+              text: '$rotulo  ',
+              style: e.titulo(11.5, c: e.suave),
+            ),
             TextSpan(text: valor, style: e.texto(16)),
           ],
         ),
@@ -792,7 +845,8 @@ class TarjetaConjuro extends StatelessWidget {
               : '${c.componentes} (${c.materialNota})',
         ),
       if (c.duracion.isNotEmpty) linea('Duración', c.duracion),
-      if (c.ataqueSalvar.isNotEmpty) linea('Ataque o salvación', c.ataqueSalvar),
+      if (c.ataqueSalvar.isNotEmpty)
+        linea('Ataque o salvación', c.ataqueSalvar),
       if (c.dado.isNotEmpty || c.tipoDano.isNotEmpty)
         linea(
           'Daño',
